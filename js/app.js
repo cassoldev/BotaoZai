@@ -1,11 +1,10 @@
 // Tela: início, partida, entrada (mouse e toque), zoom e laço de animação.
-import { W, H, CW, CH, OX, OY, VMAX, PULL, FORMS } from './fisica.js';
+import { W, H, VMAX, PULL, FORMS, formation } from './fisica.js';
 import { PATS, PATN, DEF, RIVAL, clean, loadLook, saveLook, fixColors } from './times.js';
 import {
   novoJogo, simulate, canAct, canGk, reqShot, gkReady, setGk, applyFlick, hostCmd, snapshot, applySnap,
 } from './regras.js';
-import { drawButton, drawGK, draw } from './desenho.js';
-import { formation } from './fisica.js';
+import { drawButton, drawGK, draw, vista, aoCampo } from './desenho.js';
 import { hostRoom, joinRoom, netReset, send } from './rede.js';
 
 const $ = (id) => document.getElementById(id);
@@ -108,9 +107,8 @@ $('bReady').onclick = () => (G.mode === 'guest' ? send({ t: 'ready' }) : gkReady
 const cv = $('cv'), ctx = cv.getContext('2d');
 function world(e) { // pixels da tela -> campo, desfazendo zoom e giro
   const r = cv.getBoundingClientRect();
-  let x = ((e.clientX - r.left) / r.width * CW - G.px) / G.z, y = ((e.clientY - r.top) / r.height * CH - G.py) / G.z;
-  if (G.flip) { x = CW - x; y = CH - y; }
-  return { x: x - OX, y: y - OY };
+  const v = vista(G);
+  return aoCampo(G, ((e.clientX - r.left) / r.width * v.w - G.px) / G.z, ((e.clientY - r.top) / r.height * v.h - G.py) / G.z);
 }
 function moveGk(p) { if (G.mode === 'guest') send({ t: 'gk', x: p.x }); else setGk(G, 1 - G.turn, p.x); }
 cv.onpointerdown = (e) => {
@@ -149,13 +147,13 @@ cv.onpointerup = cv.onpointercancel = (e) => {
 };
 
 /* zoom: roda do mouse, pinça, botões; arrastar o fundo move a mesa */
-function clampPan() { G.px = Math.max(CW * (1 - G.z), Math.min(0, G.px)); G.py = Math.max(CH * (1 - G.z), Math.min(0, G.py)); }
+function clampPan() { const v = vista(G); G.px = Math.max(v.w * (1 - G.z), Math.min(0, G.px)); G.py = Math.max(v.h * (1 - G.z), Math.min(0, G.py)); }
 function zoomAt(cx, cy, z) { // cx, cy em pixels de tela
-  const r = cv.getBoundingClientRect(), sx = (cx - r.left) / r.width * CW, sy = (cy - r.top) / r.height * CH;
+  const r = cv.getBoundingClientRect(), v = vista(G), sx = (cx - r.left) / r.width * v.w, sy = (cy - r.top) / r.height * v.h;
   z = Math.max(1, Math.min(4, z));
   G.px = sx - (sx - G.px) * z / G.z; G.py = sy - (sy - G.py) * z / G.z; G.z = z; clampPan();
 }
-function panBy(dx, dy) { const r = cv.getBoundingClientRect(); G.px += dx / r.width * CW; G.py += dy / r.height * CH; clampPan(); }
+function panBy(dx, dy) { const r = cv.getBoundingClientRect(), v = vista(G); G.px += dx / r.width * v.w; G.py += dy / r.height * v.h; clampPan(); }
 cv.addEventListener('wheel', (e) => { if (!G) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, G.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
 const centro = () => { const r = cv.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 $('zIn').onclick = () => zoomAt(...centro(), G.z * 1.4);
@@ -164,8 +162,10 @@ $('zFit').onclick = () => { G.z = 1; G.px = G.py = 0; };
 
 function resize() {
   if (!G) return;
-  const st = $('stage'), s = Math.min(st.clientWidth / CW, st.clientHeight / CH), d = window.devicePixelRatio || 1;
-  cv.style.width = CW * s + 'px'; cv.style.height = CH * s + 'px'; cv.width = Math.round(CW * s * d); cv.height = Math.round(CH * s * d);
+  const st = $('stage'), land = st.clientWidth > st.clientHeight;
+  if (land !== !!G.land) { G.land = land; G.z = 1; G.px = G.py = 0; }
+  const v = vista(G), s = Math.min(st.clientWidth / v.w, st.clientHeight / v.h), d = window.devicePixelRatio || 1;
+  cv.style.width = v.w * s + 'px'; cv.style.height = v.h * s + 'px'; cv.width = Math.round(v.w * s * d); cv.height = Math.round(v.h * s * d);
 }
 addEventListener('resize', resize);
 

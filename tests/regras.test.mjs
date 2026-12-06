@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { W, H, FORMS, formation } from '../js/fisica.js';
 import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
+import { vista, aoCampo } from '../js/desenho.js';
+import { CW, CH, OX, OY } from '../js/fisica.js';
 import { novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
 
 const novo = () => novoJogo(fixColors([clean(), RIVAL]), 'local', 0);
@@ -112,4 +114,17 @@ test('o tempo acaba: intervalo e fim de jogo', () => {
 test('snapshot cobre todos os corpos e goleiros', () => {
   const s = snapshot(novo());
   assert.equal(s.b.length, 21); assert.equal(s.gk.length, 2);
+});
+
+test('vista: o ponto do campo volta igual depois de girar e desgirar (retrato, deitada, convidado)', () => {
+  for (const [land, flip] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const G = { land, flip }, v = vista(G);
+    for (const [x, y] of [[0, 0], [350, 500], [700, 1000], [120, 880]]) {
+      const dx = x + OX - CW / 2, dy = y + OY - CH / 2, c = Math.cos(v.a), s = Math.sin(v.a);
+      const vx = dx * c - dy * s + v.w / 2, vy = dx * s + dy * c + v.h / 2; // campo -> vista
+      const p = aoCampo(G, vx, vy);
+      assert.ok(Math.abs(p.x - x) < 1e-6 && Math.abs(p.y - y) < 1e-6, `${land} ${flip} ${x},${y}`);
+      assert.ok(vx >= -1 && vx <= v.w + 1 && vy >= -1 && vy <= v.h + 1, 'dentro da vista');
+    }
+  }
 });

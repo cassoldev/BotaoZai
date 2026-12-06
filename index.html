@@ -62,17 +62,23 @@
 </main>
 
 <div id="game" hidden>
-  <div id="hud">
-    <div class="side"><span class="chip" id="chip0"></span><span class="tname" id="n0"></span><span class="score" id="s0">0</span></div>
-    <div id="mid"><div id="clock">2:00</div><div id="turn"></div></div>
-    <div class="side r"><span class="score" id="s1">0</span><span class="tname" id="n1"></span><span class="chip" id="chip1"></span></div>
-  </div>
   <div id="stage">
     <canvas id="cv"></canvas>
     <div id="toast" role="status"></div>
     <div id="end" hidden><h2 id="endT"></h2><p id="endP"></p><button class="btn main" id="bBack">Voltar ao início</button></div>
   </div>
-  <div id="bar"><button class="btn z" id="zOut" aria-label="Diminuir zoom">−</button><button class="btn z" id="zIn" aria-label="Aumentar zoom">+</button><button class="btn z" id="zFit">Ver tudo</button><button class="btn main" id="bShot" hidden>Pedir chute</button><button class="btn main" id="bReady" hidden>Goleiro pronto</button><button class="btn" id="exit">Sair</button></div>
+  <div id="hud">
+    <div class="side"><span class="chip" id="chip0"></span><span class="tname" id="n0"></span><span class="score" id="s0">0</span></div>
+    <div id="mid"><div id="clock">3:00</div><div id="turn"></div></div>
+    <div class="side r"><span class="score" id="s1">0</span><span class="tname" id="n1"></span><span class="chip" id="chip1"></span></div>
+  </div>
+  <button class="btn" id="exit">Sair</button>
+  <div id="zoom">
+    <button class="btn" id="zIn" aria-label="Aumentar zoom">+</button>
+    <button class="btn" id="zOut" aria-label="Diminuir zoom">−</button>
+    <button class="btn" id="zFit" aria-label="Ver a mesa toda">Tudo</button>
+  </div>
+  <div id="dock"><button class="btn main" id="bShot" hidden>Pedir chute</button><button class="btn main" id="bReady" hidden>Goleiro pronto</button></div>
 </div>
 
 <script type="module" src="js/app.js?v=1"></script>

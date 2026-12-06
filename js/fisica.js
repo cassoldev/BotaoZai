@@ -1,6 +1,6 @@
 // Física e geometria da mesa. Sem DOM: roda no navegador e nos testes.
 // Escala: 5 px = 1 cm. Mesa 2,0 x 1,4 m com campo a 10 cm das bordas (regra de três toques).
-export const W = 700, H = 1000, R = 50, FR = 24;
+export const W = 700, H = 1000, R = 50, FR = 10;
 export const TW = W + 2 * R, TH = H + 2 * R, CW = TW + 2 * FR, CH = TH + 2 * FR, OX = FR + R, OY = FR + R;
 export const GX0 = W / 2 - 100, GX1 = W / 2 + 100, POST = 6, GK = 22; // GK: meio lado do goleiro, uma caixa quadrada de 44 px (~9 cm)
 export const VMAX = 1500, PULL = 150, HALF = 180, DT = 1 / 240;

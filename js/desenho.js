@@ -2,6 +2,17 @@
 import { W, H, R, FR, TW, TH, CW, CH, OX, OY, GX0, GX1, POST, GK, PULL, gkY } from './fisica.js';
 import { canAct, canGk } from './regras.js';
 
+// Vista: em tela deitada a mesa gira 90° (ataque para a direita); o convidado gira mais 180°.
+export function vista(G) {
+  const land = !!G.land;
+  return { w: land ? CH : CW, h: land ? CW : CH, a: (G.flip ? Math.PI : 0) + (land ? Math.PI / 2 : 0) };
+}
+// Ponto da vista (já sem zoom e pan) -> coordenadas do campo.
+export function aoCampo(G, vx, vy) {
+  const v = vista(G), dx = vx - v.w / 2, dy = vy - v.h / 2, c = Math.cos(v.a), s = Math.sin(v.a);
+  return { x: dx * c + dy * s + CW / 2 - OX, y: -dx * s + dy * c + CH / 2 - OY };
+}
+
 export function drawButton(c, x, y, r, L, gk) {
   const a = gk ? L.c2 : L.c1, b = gk ? L.c1 : L.c2;
   c.save(); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x + r * .12, y + r * .2, r, r * .97, 0, 0, 7); c.fill(); c.restore();
@@ -73,9 +84,9 @@ function pitch(c) {
 
 // Desenha a partida inteira, com zoom (G.z, G.px, G.py) e giro de 180° para o convidado.
 export function draw(ctx, G, cv) {
-  const k = cv.width / CW;
+  const v = vista(G), k = cv.width / v.w;
   ctx.setTransform(k * G.z, 0, 0, k * G.z, k * G.px, k * G.py);
-  if (G.flip) { ctx.translate(CW, CH); ctx.rotate(Math.PI); }
+  ctx.translate(v.w / 2, v.h / 2); ctx.rotate(v.a); ctx.translate(-CW / 2, -CH / 2);
   pitch(ctx);
   const gsel = canGk(G);
   for (let t = 0; t < 2; t++) drawGK(ctx, G.gk[t].x, gkY(t), G.looks[t], gsel && t === 1 - G.turn);

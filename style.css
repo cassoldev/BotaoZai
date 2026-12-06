@@ -57,29 +57,33 @@ fieldset{border:0;margin:0;padding:0}
 #fprev{width:130px;height:auto;aspect-ratio:3/4;border-radius:8px;background:#2f6f45}
 .hint{margin:0;font-size:.9rem;color:var(--suave)}
 
-/* jogo */
-#game{height:100%;display:flex;flex-direction:column;align-items:center;padding:8px;gap:8px}
-#hud{width:100%;max-width:1100px;display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+/* jogo: a mesa ocupa a tela toda; placar e controles flutuam por cima */
+#game{position:fixed;inset:0}
+#stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#cv{touch-action:none;cursor:grab}
+#hud{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 16px));display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;padding:6px 14px;background:rgba(12,12,13,.78);backdrop-filter:blur(6px);border-radius:12px;pointer-events:none}
 .side{display:flex;align-items:center;gap:10px;min-width:0}
 .side.r{justify-content:flex-end}
-.chip{flex:none;width:22px;height:22px;border-radius:50%;border:4px solid}
+.chip{flex:none;width:20px;height:20px;border-radius:50%;border:4px solid}
 .tname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
 .score{font:400 2rem/1 var(--display);color:var(--ouro)}
-#mid{text-align:center;line-height:1.25}
-#clock{font:400 1.3rem/1 var(--display)}
-#turn{font-size:.95rem;font-weight:600;color:var(--suave)}
-#stage{position:relative;flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
-#cv{touch-action:none;border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.6);cursor:grab}
-#toast{position:absolute;top:12%;left:50%;transform:translate(-50%,0);font:400 clamp(1.6rem,5vw,3rem)/1 var(--display);color:var(--ouro);text-shadow:0 4px 0 rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
+#mid{text-align:center;line-height:1.2;min-width:9ch}
+#clock{font:400 1.2rem/1 var(--display)}
+#turn{font-size:.85rem;font-weight:600;color:var(--suave);white-space:nowrap}
+#zoom{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+#zoom .btn,#exit{background:rgba(12,12,13,.85);border:2px solid var(--linha);text-align:center;padding:8px 12px;min-width:48px}
+#zoom .btn:hover,#exit:hover{background:rgba(54,54,60,.95)}
+#exit{position:absolute;left:10px;bottom:10px}
+#dock{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+#dock .btn{padding:12px 28px;font-size:1.1rem;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#toast{position:absolute;top:18%;left:50%;transform:translate(-50%,0);max-width:92vw;text-align:center;font:400 clamp(1.4rem,4.5vw,2.8rem)/1.15 var(--display);color:var(--ouro);text-shadow:0 4px 0 rgba(0,0,0,.7);pointer-events:none;opacity:0;transition:opacity .25s}
 #toast.on{opacity:1}
 #end{position:absolute;inset:0;background:rgba(12,12,13,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
 #end h2{font:400 clamp(2rem,6vw,3.4rem)/1 var(--display);margin:0;color:var(--ouro)}
-#bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-#bar .btn{padding:8px 16px;text-align:center}
-#bar .z{min-width:44px;padding:8px 12px}
 
 @media (max-width:860px){
   #home{grid-template-columns:1fr;gap:28px}
   .score{font-size:1.5rem}
+  .tname{max-width:9ch}
 }
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
