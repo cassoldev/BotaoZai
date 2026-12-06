@@ -12,7 +12,7 @@ export function novoJogo(looks, mode, me, mata = false) { // mata: sem empate (t
   return G;
 }
 export const say = (G, text) => { G.msg = { text, n: G.msg.n + 1 }; };
-export function switchTurn(G, t) { G.turn = t; G.cnt = {}; G.bloq = null; G.kicker = null; }
+export function switchTurn(G, t) { G.turn = t; G.cnt = {}; G.bloq = null; G.kicker = null; G.direto = false; G.livre = false; }
 // Peça que pode ser jogada agora: do time da vez, com menos de 3 toques na posse,
 // fora a que acabou de cobrar (a bola tem de passar por outra peça) e, na cobrança, só a escolhida.
 export const podeJogar = (G, id) => {
@@ -68,8 +68,9 @@ export function gkRot(G, t, d) {
 export function gkReady(G) { if (G.phase === 'gk') { G.phase = 'aim'; G.shot = true; say(G, 'Goleiro posicionado. Chute!'); } }
 
 export function applyFlick(G, id, vx, vy) {
+  G.antes = G.bodies.map((o) => ({ x: o.x, y: o.y })); // para desfazer a jogada se for falta
   const b = G.bodies[id]; b.vx = vx; b.vy = vy;
-  if (G.kicker === id) { G.bloq = id; G.kicker = null; } else if (id !== G.bloq) G.bloq = null;
+  if (G.kicker === id) { G.bloq = G.direto ? null : id; G.kicker = null; } // tiro livre direto: não precisa de outra peça else if (id !== G.bloq) G.bloq = null;
   G.mv = { team: b.t, id, ballTouched: false, last: -1, foul: false, t: 0 };
   G.phase = 'moving'; G.acc = 0;
 }
@@ -125,6 +126,7 @@ export function cobrar(G, id) {
   const b = G.bodies[id];
   if (!b || id === 0 || b.t !== G.turn) return;
   let ux = W / 2 - bl.x, uy = H / 2 - bl.y; const n = Math.hypot(ux, uy) || 1; ux /= n; uy /= n;
+  if (G.livre) { ux = 0; uy = G.turn === 0 ? -1 : 1; } // tiro livre: a peça fica atrás da bola, olhando para o gol atacado
   const d = b.r + bl.r + 4; b.x = bl.x - ux * d; b.y = bl.y - uy * d; b.vx = b.vy = 0;
   for (const o of G.bodies) { // afasta quem ficou em cima da peça posta
     if (o === b || o === bl) continue;
@@ -135,7 +137,13 @@ export function cobrar(G, id) {
 }
 function resolveMove(G) {
   const m = G.mv, shot = G.shot; G.mv = null; G.shot = false; G.phase = 'aim';
-  if (m.foul) { say(G, 'Falta do ' + G.looks[m.team].name + '!'); switchTurn(G, 1 - m.team); }
+  if (m.foul) { // falta: tudo volta onde estava e o adversário cobra tiro livre
+    const f = 1 - m.team;
+    G.bodies.forEach((o, i) => { o.x = G.antes[i].x; o.y = G.antes[i].y; o.vx = o.vy = 0; });
+    switchTurn(G, f); G.phase = 'cobr'; G.livre = true;
+    G.direto = f === 0 ? G.bodies[0].y < H / 2 : G.bodies[0].y > H / 2; // bola no campo de ataque de quem cobra
+    say(G, 'Falta do ' + G.looks[m.team].name + '! Tiro livre ' + (G.direto ? 'direto' : 'indireto') + ' do ' + G.looks[f].name);
+  }
   else if (shot) switchTurn(G, 1 - m.team); // o chute encerra a jogada
   else if (m.last === m.team) { // a posse continua, com qualquer peça que ainda possa jogar
     G.cnt = { [m.id]: (G.cnt[m.id] || 0) + 1 }; // só contam os toques seguidos da mesma peça: outra peça tocar zera a anterior
@@ -163,7 +171,8 @@ export function simulate(G, dt) {
     for (; G.acc >= DT && G.phase === 'moving' && !G.out; G.acc -= DT) physics(G, DT);
     const bl = G.bodies[0];
     if (G.saida && Math.hypot(bl.x - W / 2, bl.y - H / 2) > CIRC + bl.r) G.saida = false;
-    if (G.out) {
+    if (G.out && G.mv.foul) { G.out = null; G.bodies.forEach((b) => { b.vx = b.vy = 0; }); resolveMove(G); } // falta anula gol e bola fora
+    else if (G.out) {
       if (G.out.goal === undefined) handleOut(G);
       else if (G.shot) goal(G, G.out.goal); // gol só vale com chute pedido e goleiro posicionado
       else { G.out = { end: G.out.goal ? 0 : 1, anulado: true }; handleOut(G); }

@@ -54,12 +54,38 @@ test('não tocar na bola passa a vez', () => {
   assert.equal(G.turn, 1); assert.deepEqual(G.cnt, {});
 });
 
-test('bater no botão adversário antes da bola é falta', () => {
+function falta(bolaY) { // peça 9 (time 0) bate na 11 (time 1) antes de tocar na bola
   const G = novo();
   Object.assign(G.bodies[9], { x: 350, y: 300 }); Object.assign(G.bodies[11], { x: 350, y: 250 });
-  Object.assign(G.bodies[0], { x: 600, y: 600 });
+  Object.assign(G.bodies[0], { x: 600, y: bolaY });
+  const antes = G.bodies.map((b) => [b.x, b.y]);
   applyFlick(G, 9, 0, -800); rodar(G);
-  assert.match(G.msg.text, /Falta/); assert.equal(G.turn, 1);
+  return { G, antes };
+}
+test('falta: bater no botão adversário antes da bola desfaz a jogada e dá tiro livre ao adversário', () => {
+  const { G, antes } = falta(600);
+  assert.match(G.msg.text, /Falta/); assert.equal(G.turn, 1); assert.equal(G.phase, 'cobr');
+  G.bodies.forEach((b, i) => { assert.deepEqual([b.x, b.y], antes[i], 'peça ' + i + ' voltou'); assert.equal(b.vx + b.vy, 0); });
+});
+test('falta: tiro livre direto no campo de ataque de quem cobra, indireto no outro', () => {
+  const dir = falta(600).G; // time 1 ataca para baixo: bola em y > 500 = ataque dele
+  assert.ok(dir.direto); assert.match(dir.msg.text, /direto/);
+  cobrar(dir); const k = dir.kicker; applyFlick(dir, k, 0, 5); assert.equal(dir.bloq, null, 'direto: sem peça obrigatória');
+  const ind = falta(400).G;
+  assert.ok(!ind.direto); assert.match(ind.msg.text, /indireto/);
+  cobrar(ind); const k2 = ind.kicker; applyFlick(ind, k2, 0, 5); assert.equal(ind.bloq, k2, 'indireto: outra peça deve tocar');
+});
+test('tiro livre: a peça fica atrás da bola, do lado oposto ao gol que o time ataca', () => {
+  const { G } = falta(600); // cobra o time 1, que ataca para baixo (y cresce)
+  const bl = G.bodies[0]; cobrar(G, 15);
+  assert.ok(G.bodies[15].y < bl.y && Math.abs(G.bodies[15].x - bl.x) < 1, 'acima da bola');
+});
+test('falta anula o gol da mesma jogada', () => {
+  const G = novo(); G.gk[1].x = 290;
+  Object.assign(G.bodies[9], { x: 350, y: 300 }); Object.assign(G.bodies[11], { x: 350, y: 270 }); Object.assign(G.bodies[0], { x: 350, y: 200 });
+  reqShot(G); setGk(G, 1, 290); gkReady(G);
+  applyFlick(G, 9, 0, -2300); rodar(G);
+  assert.deepEqual(G.score, [0, 0]); assert.match(G.msg.text, /Falta/);
 });
 
 test('pedir chute: defensor posiciona o goleiro e o chute entra', () => {
