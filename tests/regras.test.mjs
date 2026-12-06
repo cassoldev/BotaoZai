@@ -4,7 +4,7 @@ import { W, H, FORMS, formation } from '../js/fisica.js';
 import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo, paraVista } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
-import { CIRC, gkPos, GKW, zonaGk, gkColisao } from '../js/fisica.js';
+import { CIRC, gkPos, GKW, zonaGk, gkColisao, contact } from '../js/fisica.js';
 import { gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
 
 const novo = () => { const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0); G.saida = false; return G; }; // jogo sem a trava da saída de bola
@@ -358,12 +358,13 @@ test('tempo estourado no goleiro e na cobrança resolve sozinho', () => {
   assert.equal(H2.phase, 'aim'); assert.ok(H2.kicker !== null, 'peça mais próxima foi escolhida');
 });
 
-test('a bola tocou em peça do adversário: a posse troca, mesmo que a bola volte a tocar numa peça sua', () => {
+test('a bola tocou em peça do adversário: a posse troca, mesmo que depois volte a tocar numa peça sua', () => {
   const G = novo();
-  Object.assign(G.bodies[0], { x: 350, y: 500 });
-  Object.assign(G.bodies[9], { x: 350, y: 548 });   // peça do time 0, atrás da bola
-  Object.assign(G.bodies[11], { x: 350, y: 455 });  // peça do adversário na frente
-  applyFlick(G, 9, 0, -500); rodar(G);
+  applyFlick(G, 9, 0, 0); G.bodies.forEach((b) => { b.vx = b.vy = 0; }); // tudo parado: a jogada acaba no próximo passo
+  contact(G, G.bodies[0], G.bodies[9]);  // toque da peça jogada (posse continuaria)
+  contact(G, G.bodies[0], G.bodies[11]); // a bola bate numa peça do adversário
+  contact(G, G.bodies[0], G.bodies[10]); // e depois volta a tocar numa peça nossa
+  simulate(G, 0.1);
   assert.equal(G.turn, 1, 'posse trocou');
 });
 test('bola que só toca em peças suas mantém a posse', () => {
