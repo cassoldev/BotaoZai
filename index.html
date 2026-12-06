@@ -25,6 +25,7 @@
       </form>
     </div>
     <div id="room" hidden><button id="roomCode" type="button" title="Copiar link de convite"></button><small>Toque no código para copiar o link de convite.</small></div>
+    <label class="tela">Tela do jogo <select id="vista"><option value="auto">Automática</option><option value="v">Em pé</option><option value="h">Deitada</option></select></label>
     <p id="status" role="status"></p>
     <details class="rules">
       <summary>Regras</summary>
@@ -35,7 +36,7 @@
         <li>Bateu no botão adversário antes da bola: falta, e a vez passa.</li>
         <li>Pedir chute: o adversário posiciona o goleiro e você chuta. O chute encerra a jogada.</li>
         <li>Gol só vale com chute pedido e goleiro posicionado. Sem isso, a bola que entra é bola fora.</li>
-        <li>Bola fora: lateral, escanteio ou tiro de meta.</li>
+        <li>Bola fora: lateral, escanteio ou tiro de meta. Quem cobra toca na peça que vai bater, e ela vai para trás da bola.</li>
         <li>Dois tempos de 3 minutos. Vence quem fizer mais gols.</li>
       </ul>
     </details>
@@ -77,8 +78,9 @@
     <button class="btn" id="zIn" aria-label="Aumentar zoom">+</button>
     <button class="btn" id="zOut" aria-label="Diminuir zoom">−</button>
     <button class="btn" id="zFit" aria-label="Ver a mesa toda">Tudo</button>
+    <button class="btn" id="zRot" aria-label="Girar a mesa">Girar</button>
   </div>
-  <div id="dock"><button class="btn main" id="bShot" hidden>Pedir chute</button><button class="btn main" id="bReady" hidden>Goleiro pronto</button></div>
+  <div id="dock"><button class="btn main" id="bShot" hidden>Pedir chute</button><button class="btn main" id="bReady" hidden>Goleiro pronto</button><button class="btn main" id="bNear" hidden>Cobrar com a peça mais próxima</button></div>
 </div>
 
 <script type="module" src="js/app.js?v=1"></script>

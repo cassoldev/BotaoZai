@@ -2,12 +2,17 @@
 import { W, H, VMAX, PULL, FORMS, formation } from './fisica.js';
 import { PATS, PATN, DEF, RIVAL, clean, loadLook, saveLook, fixColors } from './times.js';
 import {
-  novoJogo, simulate, canAct, canGk, reqShot, gkReady, setGk, applyFlick, hostCmd, snapshot, applySnap,
+  novoJogo, simulate, canAct, canCobr, canGk, cobrar, reqShot, gkReady, setGk, applyFlick, hostCmd, snapshot, applySnap,
 } from './regras.js';
 import { drawButton, drawGK, draw, vista, aoCampo } from './desenho.js';
 import { hostRoom, joinRoom, netReset, send } from './rede.js';
 
 const $ = (id) => document.getElementById(id);
+// tela: automática (pela forma da janela), em pé ou deitada
+let vistaPref = 'auto';
+try { vistaPref = localStorage.getItem('bdz-vista') || 'auto'; } catch (e) { /* sem armazenamento */ }
+if (!['auto', 'v', 'h'].includes(vistaPref)) vistaPref = 'auto';
+const salvarVista = (v) => { vistaPref = v; try { localStorage.setItem('bdz-vista', v); } catch (e) { /* sem armazenamento */ } };
 const status = (t) => { $('status').textContent = t; };
 let G = null;
 
@@ -100,6 +105,10 @@ function toast(text) {
   const t = $('toast'); t.textContent = text; t.classList.add('on');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800);
 }
+$('vista').value = vistaPref;
+$('vista').onchange = (e) => salvarVista(e.target.value);
+$('zRot').onclick = () => { salvarVista(G.land ? 'v' : 'h'); $('vista').value = vistaPref; resize(); };
+$('bNear').onclick = () => (G.mode === 'guest' ? send({ t: 'cobrar' }) : cobrar(G));
 $('bShot').onclick = () => (G.mode === 'guest' ? send({ t: 'shot' }) : reqShot(G));
 $('bReady').onclick = () => (G.mode === 'guest' ? send({ t: 'ready' }) : gkReady(G));
 
@@ -116,6 +125,11 @@ cv.onpointerdown = (e) => {
   G.pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (G.pts.size === 2) { G.drag = null; G.gdrag = false; G.pinch = null; return; }
   const p = world(e);
+  if (canCobr(G)) {
+    const i = G.bodies.findIndex((b, i) => i && b.t === G.turn && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16);
+    if (i > 0) { if (G.mode === 'guest') send({ t: 'cobrar', id: i }); else cobrar(G, i); }
+    return;
+  }
   if (canGk(G)) { G.gdrag = true; moveGk(p); cv.setPointerCapture(e.pointerId); return; }
   if (!canAct(G)) return;
   const b = G.bodies.find((b, i) => b.t === G.turn && (G.lock === null || G.lock === i) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16);
@@ -162,9 +176,13 @@ $('zFit').onclick = () => { G.z = 1; G.px = G.py = 0; };
 
 function resize() {
   if (!G) return;
-  const st = $('stage'), land = st.clientWidth > st.clientHeight;
+  const st = $('stage'), land = vistaPref === 'h' || (vistaPref === 'auto' && st.clientWidth > st.clientHeight);
   if (land !== !!G.land) { G.land = land; G.z = 1; G.px = G.py = 0; }
   const v = vista(G), s = Math.min(st.clientWidth / v.w, st.clientHeight / v.h), d = window.devicePixelRatio || 1;
+  // mesa limitada pela altura e com sobra nas laterais: placar à esquerda e botões à direita, fora da mesa
+  const sobra = (st.clientWidth - v.w * s) / 2;
+  $('game').classList.toggle('lados', v.h * s >= st.clientHeight - 2 && sobra >= 170);
+  $('game').style.setProperty('--m', sobra + 'px');
   cv.style.width = v.w * s + 'px'; cv.style.height = v.h * s + 'px'; cv.width = Math.round(v.w * s * d); cv.height = Math.round(v.h * s * d);
 }
 addEventListener('resize', resize);
@@ -175,9 +193,10 @@ function hud() {
   const t = Math.ceil(G.time), mm = t / 60 | 0, ss = String(t % 60).padStart(2, '0');
   $('clock').textContent = mm + ':' + ss + ' · ' + G.half + 'º tempo';
   const nm = G.looks[G.turn].name, mine = G.mode !== 'local' && G.me === G.turn;
-  $('turn').textContent = G.phase === 'gk' ? (canGk(G) ? 'Arraste para posicionar o goleiro' : 'Aguardando o goleiro')
+  $('turn').textContent = G.phase === 'cobr' ? (canCobr(G) ? 'Toque na peça que vai cobrar' : 'Aguardando a cobrança')
+    : G.phase === 'gk' ? (canGk(G) ? 'Arraste para posicionar o goleiro' : 'Aguardando o goleiro')
     : G.phase === 'aim' || G.phase === 'moving' ? (mine ? 'Sua vez' : 'Vez de ' + nm) + ' · toque ' + (G.touches + 1) + ' de 3' + (G.shot ? ' · chute' : '') : '';
-  $('bShot').hidden = !(canAct(G) && !G.shot); $('bReady').hidden = !canGk(G);
+  $('bShot').hidden = !(canAct(G) && !G.shot); $('bReady').hidden = !canGk(G); $('bNear').hidden = !canCobr(G);
   if (G.msg.n !== G.seen) { G.seen = G.msg.n; if (G.msg.text) toast(G.msg.text); }
   if (G.phase === 'end' && $('end').hidden) {
     const [a, b] = G.score;

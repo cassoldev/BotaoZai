@@ -4,7 +4,7 @@ import { W, H, FORMS, formation } from '../js/fisica.js';
 import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
-import { novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
+import { cobrar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
 
 const novo = () => novoJogo(fixColors([clean(), RIVAL]), 'local', 0);
 const rodar = (G) => { let n = 0; while (G.phase === 'moving' && n++ < 3000) simulate(G, 1 / 60); };
@@ -127,4 +127,26 @@ test('vista: o ponto do campo volta igual depois de girar e desgirar (retrato, d
       assert.ok(vx >= -1 && vx <= v.w + 1 && vy >= -1 && vy <= v.h + 1, 'dentro da vista');
     }
   }
+});
+
+test('lateral e escanteio: quem cobra escolhe a peça, que vai para trás da bola', () => {
+  const G = novo();
+  jogada(G, [60, 500], [30, 500], -300, 0); // bola sai pela esquerda
+  assert.equal(G.phase, 'cobr'); assert.equal(G.turn, 1);
+  const bl = G.bodies[0], peca = 15;
+  cobrar(G, 3); assert.equal(G.phase, 'cobr', 'peça do time errado é ignorada');
+  cobrar(G, peca);
+  assert.equal(G.phase, 'aim'); assert.equal(G.lock, peca);
+  const b = G.bodies[peca];
+  assert.ok(b.x < bl.x, 'atrás da bola, do lado de fora'); // bola na lateral esquerda: a peça fica fora da linha
+  assert.ok(Math.hypot(b.x - bl.x, b.y - bl.y) < b.r + bl.r + 6);
+  applyFlick(G, peca, (bl.x - b.x) * 20, (bl.y - b.y) * 20); rodar(G);
+  assert.ok(G.bodies[0].x > 40, 'a bola entrou no campo');
+});
+test('cobrar sem escolher usa a peça mais próxima da bola', () => {
+  const G = novo();
+  jogada(G, [100, 100], [100, 50], 0, -1500); // tiro de meta do time 1
+  assert.equal(G.phase, 'cobr');
+  cobrar(G);
+  assert.equal(G.phase, 'aim'); assert.ok(G.bodies[G.lock].t === 1);
 });

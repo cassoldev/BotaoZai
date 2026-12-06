@@ -1,6 +1,6 @@
 // Desenho no canvas: botões, bola, goleiro, mesa e a cena da partida.
 import { W, H, R, FR, TW, TH, CW, CH, OX, OY, GX0, GX1, POST, GKW, GKH, PULL, gkY } from './fisica.js';
-import { canAct, canGk } from './regras.js';
+import { canAct, canCobr, canGk } from './regras.js';
 
 // Vista: em tela deitada a mesa gira 90° (ataque para a direita); o convidado gira mais 180°.
 export function vista(G) {
@@ -88,7 +88,7 @@ export function draw(ctx, G, cv) {
   pitch(ctx);
   const gsel = canGk(G);
   for (let t = 0; t < 2; t++) drawGK(ctx, G.gk[t].x, gkY(t), G.looks[t], gsel && t === 1 - G.turn);
-  const sel = canAct(G);
+  const sel = canAct(G) || canCobr(G);
   G.bodies.forEach((b, i) => {
     if (!i) return;
     if (sel && b.t === G.turn && (G.lock === null || G.lock === i)) { ctx.strokeStyle = 'rgba(245,197,24,.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 5, 0, 7); ctx.stroke(); }

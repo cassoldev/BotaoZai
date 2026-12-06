@@ -2,7 +2,7 @@
 // Escala: 5 px = 1 cm. Mesa 2,0 x 1,4 m com campo a 10 cm das bordas (regra de três toques).
 export const W = 700, H = 1000, R = 50, FR = 10;
 export const TW = W + 2 * R, TH = H + 2 * R, CW = TW + 2 * FR, CH = TH + 2 * FR, OX = FR + R, OY = FR + R;
-export const GX0 = W / 2 - 100, GX1 = W / 2 + 100, POST = 6;
+export const GX0 = W / 2 - 100, GX1 = W / 2 + 100, POST = 6, MG = 40;
 // Goleiro retangular: 6 x 2 cm, as medidas máximas da face retangular na regra baiana (meio lado em px)
 export const GKW = 15, GKH = 5;
 export const VMAX = 1500, PULL = 150, HALF = 180, DT = 1 / 240;
@@ -44,11 +44,11 @@ export function physics(G, dt) {
       if (s < 8) s = 0;
       b.vx *= s / old; b.vy *= s / old;
     }
-    if (b.t >= 0) { // botões não saem do campo; a bola pode sair
-      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * .5; }
-      if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * .5; }
-      if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * .5; }
-      if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy) * .5; }
+    if (b.t >= 0) { // botões ficam a até MG px fora das linhas (para cobrar lateral e escanteio); a bola pode sair
+      if (b.x < b.r - MG) { b.x = b.r - MG; b.vx = Math.abs(b.vx) * .5; }
+      if (b.x > W + MG - b.r) { b.x = W + MG - b.r; b.vx = -Math.abs(b.vx) * .5; }
+      if (b.y < b.r - MG) { b.y = b.r - MG; b.vy = Math.abs(b.vy) * .5; }
+      if (b.y > H + MG - b.r) { b.y = H + MG - b.r; b.vy = -Math.abs(b.vy) * .5; }
     }
     for (const px of [GX0, GX1]) for (const py of [0, H]) { // traves
       const dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy), rr = b.r + POST;

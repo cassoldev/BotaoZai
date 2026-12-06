@@ -19,6 +19,7 @@ export function resetPositions(G) {
 }
 
 export const canAct = (G) => G && G.phase === 'aim' && (G.mode === 'local' || G.me === G.turn);
+export const canCobr = (G) => G && G.phase === 'cobr' && (G.mode === 'local' || G.me === G.turn);
 export const canGk = (G) => G && G.phase === 'gk' && (G.mode === 'local' || G.me === 1 - G.turn);
 
 /* pedir chute: o defensor posiciona o goleiro, depois o atacante chuta */
@@ -42,6 +43,7 @@ export function hostCmd(G, m) {
     applyFlick(G, m.id, vx, vy);
   } else if (m.t === 'shot' && G.turn === 1) reqShot(G);
   else if (m.t === 'gk' && G.phase === 'gk' && G.turn === 0) setGk(G, 1, +m.x || W / 2);
+  else if (m.t === 'cobrar' && G.turn === 1) cobrar(G, m.id === undefined ? undefined : +m.id);
   else if (m.t === 'ready' && G.phase === 'gk' && G.turn === 0) gkReady(G);
 }
 
@@ -66,8 +68,27 @@ function handleOut(G) { // bola fora: lateral, escanteio ou tiro de meta
     const dx = b.x - bl.x, dy = b.y - bl.y, d = Math.hypot(dx, dy), need = b.r + bl.r + 6;
     if (d < need) { const u = d ? [dx / d, dy / d] : [0, 1]; b.x += u[0] * (need - d); b.y += u[1] * (need - d); }
   }
-  G.phase = 'aim'; switchTurn(G, taker);
+  G.phase = 'cobr'; switchTurn(G, taker); // quem cobra escolhe a peça que vai bater
   if (G.timeUp) endHalf(G);
+}
+// Põe a peça `id` (ou a mais próxima da bola) atrás da bola, do lado de fora, pronta para a cobrança.
+export function cobrar(G, id) {
+  if (G.phase !== 'cobr') return;
+  const bl = G.bodies[0];
+  if (id === undefined) {
+    let d = Infinity;
+    G.bodies.forEach((b, i) => { const x = Math.hypot(b.x - bl.x, b.y - bl.y); if (i && b.t === G.turn && x < d) { d = x; id = i; } });
+  }
+  const b = G.bodies[id];
+  if (!b || id === 0 || b.t !== G.turn) return;
+  let ux = W / 2 - bl.x, uy = H / 2 - bl.y; const n = Math.hypot(ux, uy) || 1; ux /= n; uy /= n;
+  const d = b.r + bl.r + 4; b.x = bl.x - ux * d; b.y = bl.y - uy * d; b.vx = b.vy = 0;
+  for (const o of G.bodies) { // afasta quem ficou em cima da peça posta
+    if (o === b || o === bl) continue;
+    const dx = o.x - b.x, dy = o.y - b.y, dd = Math.hypot(dx, dy), need = o.r + b.r + 2;
+    if (dd < need) { const u = dd ? [dx / dd, dy / dd] : [0, 1]; o.x += u[0] * (need - dd); o.y += u[1] * (need - dd); }
+  }
+  G.phase = 'aim'; G.lock = id;
 }
 function resolveMove(G) {
   const m = G.mv, shot = G.shot; G.mv = null; G.shot = false; G.phase = 'aim';

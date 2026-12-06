@@ -74,6 +74,13 @@ fieldset{border:0;margin:0;padding:0}
 #zoom .btn,#exit{background:rgba(12,12,13,.85);border:2px solid var(--linha);text-align:center;padding:8px 12px;min-width:48px}
 #zoom .btn:hover,#exit:hover{background:rgba(54,54,60,.95)}
 #exit{position:absolute;left:10px;bottom:10px}
+#hud .tname{max-width:16ch}
+.tela{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--suave);font-weight:600;font-size:.9rem}
+/* sobra nas laterais: placar à esquerda, botões à direita */
+.lados #hud{left:12px;top:12px;transform:none;width:calc(var(--m) - 24px);grid-template-columns:1fr;gap:8px;padding:10px 14px}
+.lados .side.r{flex-direction:row-reverse;justify-content:flex-end}
+.lados #dock{left:auto;right:12px;bottom:12px;transform:none;flex-direction:column;width:calc(var(--m) - 24px)}
+.lados #zoom{right:12px;top:12px;transform:none;flex-direction:row;flex-wrap:wrap;width:calc(var(--m) - 24px);justify-content:flex-end}
 #dock{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
 #dock .btn{padding:12px 28px;font-size:1.1rem;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 #toast{position:absolute;top:18%;left:50%;transform:translate(-50%,0);max-width:92vw;text-align:center;font:400 clamp(1.4rem,4.5vw,2.8rem)/1.15 var(--display);color:var(--ouro);text-shadow:0 4px 0 rgba(0,0,0,.7);pointer-events:none;opacity:0;transition:opacity .25s}
