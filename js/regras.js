@@ -161,7 +161,7 @@ function resolveMove(G) {
     say(G, 'Falta do ' + G.looks[m.team].name + '! Tiro livre ' + (G.direto ? 'direto' : 'indireto') + ' do ' + G.looks[f].name);
   }
   else if (shot) switchTurn(G, 1 - m.team); // o chute encerra a jogada
-  else if (m.last === m.team) { // a posse continua, com qualquer peça que ainda possa jogar
+  else if (m.last === m.team && !m.perdeu) { // a posse continua, com qualquer peça que ainda possa jogar (se a bola tocou no adversário, já era)
     G.cnt = { [m.id]: (G.cnt[m.id] || 0) + 1 }; // só contam os toques seguidos da mesma peça: outra peça tocar zera a anterior
     if (!G.bodies.some((b, i) => podeJogar(G, i))) switchTurn(G, 1 - m.team);
   } else switchTurn(G, 1 - m.team);

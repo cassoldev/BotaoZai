@@ -357,3 +357,17 @@ test('tempo estourado no goleiro e na cobrança resolve sozinho', () => {
   assert.equal(H2.phase, 'cobr'); simulate(H2, 0.01); simulate(H2, 31);
   assert.equal(H2.phase, 'aim'); assert.ok(H2.kicker !== null, 'peça mais próxima foi escolhida');
 });
+
+test('a bola tocou em peça do adversário: a posse troca, mesmo que a bola volte a tocar numa peça sua', () => {
+  const G = novo();
+  Object.assign(G.bodies[0], { x: 350, y: 500 });
+  Object.assign(G.bodies[9], { x: 350, y: 548 });   // peça do time 0, atrás da bola
+  Object.assign(G.bodies[11], { x: 350, y: 455 });  // peça do adversário na frente
+  applyFlick(G, 9, 0, -500); rodar(G);
+  assert.equal(G.turn, 1, 'posse trocou');
+});
+test('bola que só toca em peças suas mantém a posse', () => {
+  const G = novo();
+  jogada(G, [300, 500], [340, 500], 500, 0);
+  assert.equal(G.turn, 0);
+});

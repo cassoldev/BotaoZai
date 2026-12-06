@@ -64,7 +64,7 @@ export function gkColisao(g, b, t) {
 
 export function contact(G, a, b) {
   const m = G.mv; if (!m) return;
-  if (a.t < 0 || b.t < 0) { m.ballTouched = true; m.last = (a.t < 0 ? b : a).t; }
+  if (a.t < 0 || b.t < 0) { m.ballTouched = true; m.last = (a.t < 0 ? b : a).t; if (m.last !== m.team) m.perdeu = true; } // perdeu: a bola tocou em peça (ou goleiro) do adversário
   else if (a.t !== b.t && !m.ballTouched) m.foul = true;
 }
 
