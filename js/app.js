@@ -11,9 +11,9 @@ import { nomeDaRodada, campeao } from './chaves.js';
 
 const $ = (id) => document.getElementById(id);
 // tela: automática (pela forma da janela), em pé ou deitada
-let vistaPref = 'auto';
-try { vistaPref = localStorage.getItem('bdz-vista') || 'auto'; } catch (e) { /* sem armazenamento */ }
-if (!['auto', 'v', 'h'].includes(vistaPref)) vistaPref = 'auto';
+let vistaPref = 'v';
+try { vistaPref = localStorage.getItem('bdz-vista') || 'v'; } catch (e) { /* sem armazenamento */ }
+if (!['auto', 'v', 'h'].includes(vistaPref)) vistaPref = 'v';
 const salvarVista = (v) => { vistaPref = v; try { localStorage.setItem('bdz-vista', v); } catch (e) { /* sem armazenamento */ } };
 const status = (t) => { $('status').textContent = t; };
 let G = null;
