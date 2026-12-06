@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { W, H, FORMS, formation } from '../js/fisica.js';
+import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
+import { novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
+
+const novo = () => novoJogo(fixColors([clean(), RIVAL]), 'local', 0);
+const rodar = (G) => { let n = 0; while (G.phase === 'moving' && n++ < 3000) simulate(G, 1 / 60); };
+// põe o botão 9 (time 0) em (x,y), a bola em (bx,by) e dá a tacada
+function jogada(G, [x, y], [bx, by], vx, vy, id = 9) {
+  Object.assign(G.bodies[id], { x, y }); Object.assign(G.bodies[0], { x: bx, y: by });
+  applyFlick(G, id, vx, vy); rodar(G);
+}
+
+test('toda formação tem 10 botões por time, sem sobreposição', () => {
+  for (const f of Object.keys(FORMS)) {
+    const B = formation([{ form: f }, { form: f }]);
+    for (const t of [0, 1]) assert.equal(B.filter((b) => b.t === t).length, 10, f);
+    for (let i = 1; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+      assert.ok(Math.hypot(B[i].x - B[j].x, B[i].y - B[j].y) >= 30, `${f}: ${i} e ${j}`);
+    }
+  }
+});
+
+test('clean recusa dados inválidos vindos da rede', () => {
+  const l = clean({ name: 'x'.repeat(40), c1: 'vermelho', pat: 'xx', form: '__proto__', rim: 'z' });
+  assert.equal(l.name.length, 14);
+  assert.equal(l.c1, DEF.c1);
+  assert.equal(l.pat, DEF.pat);
+  assert.equal(l.form, DEF.form);
+});
+
+test('tocar na bola mantém a vez e trava o botão; até 3 toques', () => {
+  const G = novo();
+  jogada(G, [350, 560], [350, 500], 0, -1500);
+  assert.equal(G.turn, 0); assert.equal(G.touches, 1); assert.equal(G.lock, 9);
+});
+
+test('não tocar na bola passa a vez', () => {
+  const G = novo();
+  applyFlick(G, 9, -300, 0); rodar(G);
+  assert.equal(G.turn, 1); assert.equal(G.lock, null);
+});
+
+test('bater no botão adversário antes da bola é falta', () => {
+  const G = novo();
+  Object.assign(G.bodies[9], { x: 350, y: 300 }); Object.assign(G.bodies[11], { x: 350, y: 250 });
+  Object.assign(G.bodies[0], { x: 600, y: 600 });
+  applyFlick(G, 9, 0, -800); rodar(G);
+  assert.match(G.msg.text, /Falta/); assert.equal(G.turn, 1);
+});
+
+test('pedir chute: defensor posiciona o goleiro e o chute entra', () => {
+  const G = novo();
+  Object.assign(G.bodies[9], { x: 350, y: 250 }); Object.assign(G.bodies[0], { x: 350, y: 200 });
+  reqShot(G); assert.equal(G.phase, 'gk');
+  setGk(G, 1, 100); gkReady(G); assert.equal(G.phase, 'aim'); assert.ok(G.shot);
+  applyFlick(G, 9, 0, -1500); rodar(G);
+  assert.deepEqual(G.score, [1, 0]); assert.equal(G.phase, 'goal');
+});
+
+test('goleiro bem posicionado defende', () => {
+  const G = novo();
+  Object.assign(G.bodies[9], { x: 350, y: 250 }); Object.assign(G.bodies[0], { x: 350, y: 200 });
+  reqShot(G); setGk(G, 1, W / 2); gkReady(G);
+  applyFlick(G, 9, 0, -1500); rodar(G);
+  assert.deepEqual(G.score, [0, 0]);
+});
+
+test('bola fora: lateral, escanteio e tiro de meta', () => {
+  let G = novo(); // lateral: o time 0 toca por último, a bola sai pela esquerda
+  jogada(G, [60, 500], [30, 500], -300, 0);
+  assert.match(G.msg.text, /Lateral/); assert.equal(G.turn, 1);
+  G = novo(); // fundo, fora do gol, tocada pelo atacante: tiro de meta de quem defende
+  jogada(G, [100, 100], [100, 50], 0, -1500);
+  assert.match(G.msg.text, /Tiro de meta/); assert.equal(G.turn, 1);
+  assert.deepEqual([G.bodies[0].x, G.bodies[0].y], [W / 2, 70]);
+  G = novo(); // fundo, tocada pelo defensor: escanteio do atacante
+  jogada(G, [100, H - 100], [100, H - 50], 0, 1500);
+  assert.match(G.msg.text, /Escanteio/); assert.equal(G.turn, 1);
+});
+
+test('o convidado só joga com o time 1 e na vez dele', () => {
+  const G = novoJogo(fixColors([clean(), RIVAL]), 'host', 0);
+  hostCmd(G, { t: 'f', id: 12, vx: 0, vy: 900 }); // não é a vez do time 1
+  assert.equal(G.phase, 'aim');
+  G.turn = 1;
+  hostCmd(G, { t: 'f', id: 3, vx: 0, vy: 900 }); // botão do time 0
+  assert.equal(G.phase, 'aim');
+  hostCmd(G, { t: 'f', id: 12, vx: 0, vy: 99999 }); // velocidade limitada
+  assert.equal(G.phase, 'moving');
+  assert.ok(Math.hypot(G.bodies[12].vx, G.bodies[12].vy) <= 1500.001);
+});
+
+test('o tempo acaba: intervalo e fim de jogo', () => {
+  const G = novo();
+  G.time = 0.05; simulate(G, 0.1);
+  assert.equal(G.phase, 'pause');
+  simulate(G, 3.1); assert.equal(G.half, 2); assert.equal(G.phase, 'aim');
+  G.time = 0.05; simulate(G, 0.1);
+  assert.equal(G.phase, 'end');
+});
+
+test('snapshot cobre todos os corpos e goleiros', () => {
+  const s = snapshot(novo());
+  assert.equal(s.b.length, 21); assert.equal(s.gk.length, 2);
+});

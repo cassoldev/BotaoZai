@@ -1,0 +1,113 @@
+// Regras do jogo (três toques) e estado da partida. Sem DOM.
+import { W, H, HALF, DT, VMAX, formation, physics, gkClamp } from './fisica.js';
+
+export function novoJogo(looks, mode, me) {
+  const G = {
+    mode, me, flip: mode === 'guest', looks, bodies: formation(looks), gk: [{ x: W / 2 }, { x: W / 2 }],
+    turn: 0, touches: 0, lock: null, shot: false, score: [0, 0], time: HALF, half: 1, phase: 'aim',
+    mv: null, out: null, acc: 0, timer: 0, after: null, timeUp: false, msg: { text: '', n: 0 },
+  };
+  say(G, 'Bola rolando!');
+  return G;
+}
+export const say = (G, text) => { G.msg = { text, n: G.msg.n + 1 }; };
+export function switchTurn(G, t) { G.turn = t; G.touches = 0; G.lock = null; }
+export function resetPositions(G) {
+  const F = formation(G.looks);
+  G.bodies.forEach((b, i) => Object.assign(b, F[i]));
+  G.gk[0].x = G.gk[1].x = W / 2;
+}
+
+export const canAct = (G) => G && G.phase === 'aim' && (G.mode === 'local' || G.me === G.turn);
+export const canGk = (G) => G && G.phase === 'gk' && (G.mode === 'local' || G.me === 1 - G.turn);
+
+/* pedir chute: o defensor posiciona o goleiro, depois o atacante chuta */
+export function reqShot(G) { if (G.phase === 'aim' && !G.shot) { G.phase = 'gk'; say(G, 'Chute pedido: defensor, posicione o goleiro'); } }
+export function setGk(G, t, x) { G.gk[t].x = gkClamp(x); }
+export function gkReady(G) { if (G.phase === 'gk') { G.phase = 'aim'; G.shot = true; say(G, 'Goleiro posicionado. Chute!'); } }
+
+export function applyFlick(G, id, vx, vy) {
+  const b = G.bodies[id]; b.vx = vx; b.vy = vy;
+  if (G.lock === null) G.lock = id;
+  G.mv = { team: b.t, ballTouched: false, last: -1, foul: false, t: 0 };
+  G.phase = 'moving'; G.acc = 0;
+}
+// Comandos do convidado (time 1); o anfitrião valida tudo.
+export function hostCmd(G, m) {
+  if (m.t === 'f') {
+    const b = G.bodies[m.id];
+    if (!b || G.phase !== 'aim' || G.turn !== 1 || b.t !== 1 || (G.lock !== null && G.lock !== m.id)) return;
+    let vx = +m.vx || 0, vy = +m.vy || 0; const s = Math.hypot(vx, vy);
+    if (s > VMAX) { vx *= VMAX / s; vy *= VMAX / s; }
+    applyFlick(G, m.id, vx, vy);
+  } else if (m.t === 'shot' && G.turn === 1) reqShot(G);
+  else if (m.t === 'gk' && G.phase === 'gk' && G.turn === 0) setGk(G, 1, +m.x || W / 2);
+  else if (m.t === 'ready' && G.phase === 'gk' && G.turn === 0) gkReady(G);
+}
+
+function goal(G, t) {
+  G.out = null; G.score[t]++; G.phase = 'goal'; G.mv = null; G.shot = false;
+  G.bodies.forEach((b) => { b.vx = b.vy = 0; });
+  say(G, 'Gol do ' + G.looks[t].name + '!');
+  G.timer = 2;
+  G.after = () => { resetPositions(G); switchTurn(G, 1 - t); G.phase = 'aim'; if (G.timeUp) endHalf(G); };
+}
+function handleOut(G) { // bola fora: lateral, escanteio ou tiro de meta
+  const o = G.out, m = G.mv, bl = G.bodies[0], lt = m.last >= 0 ? m.last : m.team;
+  G.out = null; G.mv = null; G.shot = false;
+  G.bodies.forEach((b) => { b.vx = b.vy = 0; });
+  let taker = 1 - lt;
+  if (o.side) { say(G, 'Lateral do ' + G.looks[taker].name); bl.x = bl.x < 0 ? 14 : W - 14; bl.y = Math.max(40, Math.min(H - 40, bl.y)); }
+  else if (lt === o.end) { say(G, 'Escanteio do ' + G.looks[taker].name); bl.x = bl.x < W / 2 ? 14 : W - 14; bl.y = o.end ? 14 : H - 14; }
+  else { taker = o.end; say(G, 'Tiro de meta do ' + G.looks[taker].name); bl.x = W / 2; bl.y = o.end ? 70 : H - 70; }
+  for (const b of G.bodies) { // afasta botões que ficaram em cima da bola
+    if (b === bl) continue;
+    const dx = b.x - bl.x, dy = b.y - bl.y, d = Math.hypot(dx, dy), need = b.r + bl.r + 6;
+    if (d < need) { const u = d ? [dx / d, dy / d] : [0, 1]; b.x += u[0] * (need - d); b.y += u[1] * (need - d); }
+  }
+  G.phase = 'aim'; switchTurn(G, taker);
+  if (G.timeUp) endHalf(G);
+}
+function resolveMove(G) {
+  const m = G.mv, shot = G.shot; G.mv = null; G.shot = false; G.phase = 'aim';
+  if (m.foul) { say(G, 'Falta do ' + G.looks[m.team].name + '!'); switchTurn(G, 1 - m.team); }
+  else if (shot) switchTurn(G, 1 - m.team); // o chute encerra a jogada
+  else if (!(m.last === m.team && ++G.touches < 3)) switchTurn(G, 1 - m.team);
+  if (G.timeUp) endHalf(G);
+}
+function endHalf(G) {
+  G.timeUp = false; G.phase = 'pause';
+  if (G.half === 1) {
+    say(G, 'Intervalo'); G.timer = 3;
+    G.after = () => { G.half = 2; G.time = HALF; resetPositions(G); switchTurn(G, 1); G.phase = 'aim'; };
+  } else G.phase = 'end';
+}
+
+// Avança a partida dt segundos (só local e anfitrião).
+export function simulate(G, dt) {
+  if (G.phase === 'aim' || G.phase === 'moving') {
+    G.time = Math.max(0, G.time - dt);
+    if (G.time === 0) G.timeUp = true;
+  }
+  if (G.phase === 'moving') {
+    G.acc += dt; G.mv.t += dt;
+    for (; G.acc >= DT && G.phase === 'moving' && !G.out; G.acc -= DT) physics(G, DT);
+    if (G.out) { if (G.out.goal !== undefined) goal(G, G.out.goal); else handleOut(G); }
+    else if (G.phase === 'moving' && (G.bodies.every((b) => !b.vx && !b.vy) || G.mv.t > 10)) {
+      G.bodies.forEach((b) => { b.vx = b.vy = 0; }); resolveMove(G);
+    }
+  } else if (G.phase === 'aim' && G.timeUp) endHalf(G);
+  if ((G.phase === 'goal' || G.phase === 'pause') && (G.timer -= dt) <= 0) { const f = G.after; G.after = null; if (f) f(); }
+}
+
+/* rede: o anfitrião manda fotos do estado; o convidado só as aplica */
+export const snapshot = (G) => ({
+  t: 's', b: G.bodies.map((b) => [Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10]),
+  gk: [G.gk[0].x, G.gk[1].x], sh: G.shot, lk: G.lock, turn: G.turn, tc: G.touches, sc: G.score,
+  tm: Math.round(G.time * 10) / 10, h: G.half, p: G.phase, m: G.msg,
+});
+export function applySnap(G, m) {
+  G.tgt = m.b; G.gtgt = m.gk; G.shot = m.sh; G.lock = m.lk; G.turn = m.turn; G.touches = m.tc;
+  G.score = m.sc; G.time = m.tm; G.half = m.h; G.phase = m.p; G.msg = m.m;
+  if (!G.got) { G.got = 1; G.bodies.forEach((b, i) => { b.x = m.b[i][0]; b.y = m.b[i][1]; }); G.gk[0].x = m.gk[0]; G.gk[1].x = m.gk[1]; }
+}
