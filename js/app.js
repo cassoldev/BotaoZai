@@ -2,7 +2,7 @@
 import { W, H, VMAX, PULL, FORMS, formation } from './fisica.js';
 import { PATS, PATN, DEF, RIVAL, clean, loadLook, saveLook, fixColors } from './times.js';
 import {
-  novoJogo, simulate, canAct, canCobr, canGk, cobrar, podeJogar, reqShot, gkReady, setGk, applyFlick, hostCmd, snapshot, applySnap,
+  novoJogo, simulate, canAct, canCobr, canGk, cobrar, podeJogar, reqShot, gkReady, setGk, gkRot, applyFlick, hostCmd, snapshot, applySnap,
 } from './regras.js';
 import { drawButton, drawGK, draw, vista, aoCampo, paraVista } from './desenho.js';
 import { hostRoom, joinRoom, netReset, send } from './rede.js';
@@ -118,7 +118,10 @@ function world(e) { // pixels da tela -> campo, desfazendo zoom e giro
   const [sx, sy] = emTela(e.clientX, e.clientY);
   return aoCampo(G, (sx - G.ox - G.px) / G.z, (sy - G.oy - G.py) / G.z);
 }
-function moveGk(p) { if (G.mode === 'guest') send({ t: 'gk', x: p.x }); else setGk(G, 1 - G.turn, p.x); }
+function moveGk(p) { if (G.mode === 'guest') send({ t: 'gk', x: p.x, y: p.y }); else setGk(G, 1 - G.turn, p.x, p.y); }
+function girarGk(d) { if (G.mode === 'guest') send({ t: 'gkr', d }); else gkRot(G, 1 - G.turn, d); }
+$('bRotL').onclick = () => girarGk(-1);
+$('bRotR').onclick = () => girarGk(1);
 cv.onpointerdown = (e) => {
   if (!G) return;
   G.pts.set(e.pointerId, [e.clientX, e.clientY]);
@@ -189,7 +192,7 @@ function camera(dt) {
   if (!G.seguir || G.drag || G.pan || G.pts.size) return;
   const v = vista(G), zf = Math.min(4, Math.max(1, G.SW / v.w * G.zmul));
   let tx = G.bodies[0].x, ty = G.bodies[0].y;
-  if (G.phase === 'gk') { tx = W / 2; ty = G.turn === 0 ? 0 : H; } // ao pedir chute, mostra o gol do defensor
+  if (G.phase === 'gk') { tx = G.gk[1 - G.turn].x; ty = G.gk[1 - G.turn].y; } // ao pedir chute, mostra o gol do defensor
   const p = paraVista(G, tx, ty), k = G.cam0 ? 1 : 1 - Math.exp(-dt * 6);
   G.z += (zf - G.z) * k;
   G.px += (v.w / 2 - G.z * p.x - G.px) * k; G.py += (v.h / 2 - G.z * p.y - G.py) * k;
@@ -222,9 +225,10 @@ function hud() {
   $('clock').textContent = mm + ':' + ss + ' · ' + G.half + 'º tempo';
   const nm = G.looks[G.turn].name, mine = G.mode !== 'local' && G.me === G.turn;
   $('turn').textContent = G.phase === 'cobr' ? (canCobr(G) ? 'Toque na peça que vai cobrar' : 'Aguardando a cobrança')
-    : G.phase === 'gk' ? (canGk(G) ? 'Arraste para posicionar o goleiro' : 'Aguardando o goleiro')
+    : G.phase === 'gk' ? (canGk(G) ? 'Arraste o goleiro na pequena área e incline' : 'Aguardando o goleiro')
     : G.phase === 'aim' || G.phase === 'moving' ? (mine ? 'Sua vez' : 'Vez de ' + nm) + (G.kicker !== null ? ' · cobrança' : G.bloq !== null ? ' · outra peça deve tocar' : '') + (G.shot ? ' · chute' : '') : '';
-  $('bShot').hidden = !(canAct(G) && !G.shot); $('bReady').hidden = !canGk(G); $('bNear').hidden = !canCobr(G);
+  $('bRotL').hidden = $('bRotR').hidden = !canGk(G);
+  $('bShot').hidden = !(canAct(G) && !G.shot && !G.saida); $('bReady').hidden = !canGk(G); $('bNear').hidden = !canCobr(G);
   if (G.msg.n !== G.seen) { G.seen = G.msg.n; if (G.msg.text) toast(G.msg.text); }
   if (G.phase === 'end' && $('end').hidden) {
     const [a, b] = G.score;
@@ -241,7 +245,7 @@ function frame(t) {
   if (G.mode === 'guest') {
     if (G.tgt) {
       G.bodies.forEach((b, i) => { b.x += (G.tgt[i][0] - b.x) * .45; b.y += (G.tgt[i][1] - b.y) * .45; });
-      G.gk.forEach((g, i) => { g.x += (G.gtgt[i] - g.x) * .45; });
+      G.gk.forEach((g, i) => { g.x += (G.gtgt[i][0] - g.x) * .45; g.y += (G.gtgt[i][1] - g.y) * .45; g.a += (G.gtgt[i][2] - g.a) * .45; });
     }
   } else {
     simulate(G, dt);

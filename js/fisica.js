@@ -3,13 +3,20 @@
 export const W = 700, H = 1000, R = 50, FR = 10;
 export const TW = W + 2 * R, TH = H + 2 * R, CW = TW + 2 * FR, CH = TH + 2 * FR, OX = FR + R, OY = FR + R;
 export const GX0 = W / 2 - 100, GX1 = W / 2 + 100, POST = 6, MG = 40;
-// Goleiro retangular de 10 x 3,2 cm (meio lado em px); maior que o limite de 6 x 2 cm da regra baiana, a pedido
-export const GKW = 25, GKH = 8;
+// Goleiro retangular de 12 x 4 cm (meio lado em px); maior que o limite de 6 x 2 cm da regra baiana, a pedido
+// Círculo central de 15 cm de raio; pequena área de 48 x 12 cm onde o goleiro se posiciona
+export const GKW = 30, GKH = 10;
 export const VMAX = 2300, BOLA_MAX = 3200, PULL = 150, HALF = 180, DT = 1 / 240;
 export const FORMS = { '4-4-2': [4, 4, 2], '4-3-3': [4, 3, 3], '3-5-2': [3, 5, 2], '4-5-1': [4, 5, 1], '5-3-2': [5, 3, 2], '3-4-3': [3, 4, 3] };
 
-export const gkY = (t) => (t ? 4 - GKH : H + GKH - 4); // a frente do goleiro fica 4 px dentro do campo
-export const gkClamp = (x) => Math.max(GX0 + GKW + POST + 2, Math.min(GX1 - GKW - POST - 2, x));
+export const CIRC = 75, AREA_W = 240, AREA_D = 60;
+export const gkY0 = (t) => (t ? GKH + 4 : H - GKH - 4); // posição inicial: encostado na linha do gol
+// Limita o goleiro (centro x,y e ângulo a) à pequena área do seu gol.
+export function gkPos(t, x, y, a) {
+  const ex = Math.abs(Math.cos(a)) * GKW + Math.abs(Math.sin(a)) * GKH, ey = Math.abs(Math.sin(a)) * GKW + Math.abs(Math.cos(a)) * GKH;
+  const d = Math.max(ey, Math.min(AREA_D - ey, t ? y : H - y)); // distância da linha do gol
+  return { x: Math.max(W / 2 - AREA_W / 2 + ex, Math.min(W / 2 + AREA_W / 2 - ex, x)), y: t ? d : H - d };
+}
 
 // ids: 0 bola, 1-10 time 0 (embaixo, ataca para cima), 11-20 time 1 (em cima)
 export function formation(looks) {
@@ -58,17 +65,23 @@ export function physics(G, dt) {
         if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; }
       }
     }
-    for (let t = 0; t < 2; t++) { // goleiros: bloco retangular parado, movido só pela mão
-      const gx = G.gk[t].x, gy = gkY(t);
-      const qx = Math.max(gx - GKW, Math.min(gx + GKW, b.x)), qy = Math.max(gy - GKH, Math.min(gy + GKH, b.y));
-      const dx = b.x - qx, dy = b.y - qy, d = Math.hypot(dx, dy);
-      if (d < b.r) {
-        let nx, ny; // normal para fora; se o centro entrou na caixa, sai pelo lado do campo
-        if (d > 0) { nx = dx / d; ny = dy / d; } else { nx = 0; ny = t ? 1 : -1; }
-        b.x = qx + nx * b.r; b.y = qy + ny * b.r;
-        const vn = b.vx * nx + b.vy * ny;
-        if (vn < 0) { b.vx -= 1.5 * vn * nx; b.vy -= 1.5 * vn * ny; if (b.t < 0) contact(G, b, { t }); }
+    for (let t = 0; t < 2; t++) { // goleiros: bloco retangular inclinável, parado, movido só pela mão
+      const g = G.gk[t], c = Math.cos(g.a), s = Math.sin(g.a), ddx = b.x - g.x, ddy = b.y - g.y;
+      let lx = ddx * c + ddy * s, ly = -ddx * s + ddy * c; // centro da peça no referencial do goleiro
+      const qx = Math.max(-GKW, Math.min(GKW, lx)), qy = Math.max(-GKH, Math.min(GKH, ly));
+      let nx = lx - qx, ny = ly - qy, d = Math.hypot(nx, ny), px = qx, py = qy;
+      if (d >= b.r) continue;
+      if (d > 0) { nx /= d; ny /= d; }
+      else { // centro dentro do bloco: sai pela face contrária ao movimento
+        const vx = b.vx * c + b.vy * s, vy = -b.vx * s + b.vy * c, cand = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        let best = cand[0], sc = -Infinity;
+        for (const k of cand) { const v = -(vx * k[0] + vy * k[1]) || (k[1] * (t ? 1 : -1) * .001); if (v > sc) { sc = v; best = k; } }
+        [nx, ny] = best; px = nx ? nx * GKW : lx; py = ny ? ny * GKH : ly;
       }
+      const ox = px + nx * b.r, oy = py + ny * b.r; // novo centro, no referencial do goleiro
+      b.x = g.x + ox * c - oy * s; b.y = g.y + ox * s + oy * c;
+      const wx = nx * c - ny * s, wy = nx * s + ny * c, vn = b.vx * wx + b.vy * wy;
+      if (vn < 0) { b.vx -= 1.5 * vn * wx; b.vy -= 1.5 * vn * wy; if (b.t < 0) contact(G, b, { t }); }
     }
   }
   for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {

@@ -1,5 +1,5 @@
 // Desenho no canvas: botões, bola, goleiro, mesa e a cena da partida.
-import { W, H, R, FR, TW, TH, CW, CH, OX, OY, GX0, GX1, POST, GKW, GKH, PULL, gkY } from './fisica.js';
+import { W, H, R, FR, TW, TH, CW, CH, OX, OY, GX0, GX1, POST, GKW, GKH, PULL, CIRC, AREA_W, AREA_D } from './fisica.js';
 import { canAct, canCobr, canGk, podeJogar } from './regras.js';
 
 // Vista: em tela deitada a mesa gira 90° (ataque para a direita); o convidado gira mais 180°.
@@ -54,12 +54,14 @@ export function drawBall(c, x, y, r) {
   g.addColorStop(0, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(0,0,0,.22)');
   c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
 }
-export function drawGK(c, x, y, L, sel) {
+export function drawGK(c, x, y, L, sel, a = 0) {
   const w = GKW * 2, h = GKH * 2;
-  c.save(); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.roundRect(x - GKW + 2, y - GKH + 4, w, h, 2); c.fill(); c.restore();
-  c.beginPath(); c.roundRect(x - GKW, y - GKH, w, h, 2); c.fillStyle = L.c2; c.fill();
+  c.save(); c.translate(x, y); c.rotate(a);
+  c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.roundRect(-GKW + 2, -GKH + 4, w, h, 2); c.fill();
+  c.beginPath(); c.roundRect(-GKW, -GKH, w, h, 2); c.fillStyle = L.c2; c.fill();
   c.lineWidth = 3; c.strokeStyle = L.c1; c.stroke();
-  if (sel) { c.strokeStyle = 'rgba(245,197,24,.95)'; c.lineWidth = 3; c.beginPath(); c.roundRect(x - GKW - 8, y - GKH - 8, w + 16, h + 16, 6); c.stroke(); }
+  if (sel) { c.strokeStyle = 'rgba(245,197,24,.95)'; c.lineWidth = 3; c.beginPath(); c.roundRect(-GKW - 8, -GKH - 8, w + 16, h + 16, 6); c.stroke(); }
+  c.restore();
 }
 
 function pitch(c) {
@@ -77,7 +79,7 @@ function pitch(c) {
   c.strokeStyle = 'rgba(243,239,226,.85)'; c.lineWidth = 3;
   c.strokeRect(0, 0, W, H);
   c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
-  c.beginPath(); c.arc(W / 2, H / 2, 90, 0, 7); c.stroke();
+  c.beginPath(); c.arc(W / 2, H / 2, CIRC, 0, 7); c.stroke();
   for (const [y, s] of [[0, 1], [H, -1]]) {
     c.strokeRect(W / 2 - 200, s > 0 ? 0 : H - 140, 400, 140); c.strokeRect(W / 2 - 120, s > 0 ? 0 : H - 60, 240, 60);
     c.fillStyle = 'rgba(243,239,226,.85)'; c.beginPath(); c.arc(W / 2, y + s * 80, 4, 0, 7); c.fill();
@@ -93,7 +95,12 @@ export function draw(ctx, G, cv) {
   ctx.translate(v.w / 2, v.h / 2); ctx.rotate(v.a); ctx.translate(-CW / 2, -CH / 2);
   pitch(ctx);
   const gsel = canGk(G);
-  for (let t = 0; t < 2; t++) drawGK(ctx, G.gk[t].x, gkY(t), G.looks[t], gsel && t === 1 - G.turn);
+  for (let t = 0; t < 2; t++) drawGK(ctx, G.gk[t].x, G.gk[t].y, G.looks[t], gsel && t === 1 - G.turn, G.gk[t].a);
+  if (gsel) { // pequena área do defensor: onde o goleiro pode ficar
+    const t = 1 - G.turn;
+    ctx.strokeStyle = 'rgba(245,197,24,.9)'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]);
+    ctx.strokeRect(W / 2 - AREA_W / 2, t ? 0 : H - AREA_D, AREA_W, AREA_D); ctx.setLineDash([]);
+  }
   const sel = canAct(G) || canCobr(G);
   G.bodies.forEach((b, i) => {
     if (!i) return;

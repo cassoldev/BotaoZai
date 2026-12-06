@@ -4,9 +4,10 @@ import { W, H, FORMS, formation } from '../js/fisica.js';
 import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo, paraVista } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
-import { cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
+import { CIRC, gkPos, GKW } from '../js/fisica.js';
+import { gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
 
-const novo = () => novoJogo(fixColors([clean(), RIVAL]), 'local', 0);
+const novo = () => { const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0); G.saida = false; return G; }; // jogo sem a trava da saída de bola
 const rodar = (G) => { let n = 0; while (G.phase === 'moving' && n++ < 3000) simulate(G, 1 / 60); };
 // põe o botão 9 (time 0) em (x,y), a bola em (bx,by) e dá a tacada
 function jogada(G, [x, y], [bx, by], vx, vy, id = 9) {
@@ -34,7 +35,7 @@ test('clean recusa dados inválidos vindos da rede', () => {
 
 test('tocar na bola mantém a posse e conta o toque da peça; outra peça pode continuar', () => {
   const G = novo();
-  jogada(G, [350, 560], [350, 500], 0, -1500);
+  jogada(G, [300, 500], [340, 500], 500, 0); // toca de lado, longe dos adversários
   assert.equal(G.turn, 0); assert.equal(G.cnt[9], 1);
   assert.ok(podeJogar(G, 9) && podeJogar(G, 3), 'a mesma peça e outras seguem livres');
 });
@@ -169,5 +170,43 @@ test('chute na força máxima não atravessa o goleiro', () => {
   Object.assign(G.bodies[9], { x: 350, y: 300 }); Object.assign(G.bodies[0], { x: 350, y: 240 });
   reqShot(G); setGk(G, 1, W / 2); gkReady(G);
   applyFlick(G, 9, 0, -2300); rodar(G);
+  assert.deepEqual(G.score, [0, 0]);
+});
+
+test('saída de bola: adversário fora do círculo, 2 peças de quem saca dentro, em todas as formações', () => {
+  for (const form of Object.keys(FORMS)) {
+    const G = novoJogo([{ ...clean(), form }, { ...RIVAL, form }], 'local', 0);
+    const bl = G.bodies[0], d = (b) => Math.hypot(b.x - bl.x, b.y - bl.y);
+    for (const b of G.bodies.filter((b) => b.t === 1)) assert.ok(d(b) >= CIRC + b.r, form + ': adversário dentro do círculo');
+    assert.equal(G.bodies.filter((b) => b.t === 0 && d(b) < CIRC).length, 2, form);
+    for (let i = 1; i < G.bodies.length; i++) for (let j = i + 1; j < G.bodies.length; j++) {
+      assert.ok(Math.hypot(G.bodies[i].x - G.bodies[j].x, G.bodies[i].y - G.bodies[j].y) >= G.bodies[i].r + G.bodies[j].r, form + ' sobrepostos');
+    }
+  }
+});
+
+test('depois do gol a saída é de quem sofreu, e só vale pedir chute com a bola fora do círculo', () => {
+  const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0);
+  reqShot(G); assert.equal(G.phase, 'aim', 'trava na saída');
+  assert.ok(G.saida);
+  const a = G.bodies.filter((b) => b.t === 0).sort((p, q) => Math.hypot(p.x - 350, p.y - 500) - Math.hypot(q.x - 350, q.y - 500))[0];
+  const ia = G.bodies.indexOf(a); // a peça de quem saca mais perto da bola chuta na direção dela
+  applyFlick(G, ia, (350 - a.x) * 20, (500 - a.y) * 20); rodar(G);
+  assert.ok(!G.saida, 'a bola saiu do círculo');
+  reqShot(G); assert.equal(G.phase, 'gk');
+});
+
+test('goleiro: fica dentro da pequena área, inclina e rebate pela face inclinada', () => {
+  const G = novo();
+  setGk(G, 1, 9999, 9999); // tentativa de levar para fora da área
+  const g = G.gk[1];
+  assert.ok(g.x <= 350 + 120 && g.y <= 60 && g.y >= 0);
+  gkRot(G, 1, 3); assert.ok(Math.abs(g.a - Math.PI / 4) < 1e-9);
+  const p = gkPos(1, 0, 0, g.a); assert.ok(p.x >= 230 && p.y >= 0);
+  // bola vinda de baixo contra goleiro inclinado a 45°: desvia para o lado, não atravessa
+  g.x = 350; g.y = 30; Object.assign(G.bodies[0], { x: 350, y: 120, vx: 0, vy: -1500 });
+  G.phase = 'moving'; G.mv = { team: 0, id: 1, ballTouched: false, last: -1, foul: false, t: 0 };
+  for (let i = 0; i < 240 && G.phase === 'moving'; i++) simulate(G, 1 / 120);
+  assert.ok(Math.abs(G.bodies[0].x - 350) > 5 && G.bodies[0].y > 0, 'desviou e não entrou');
   assert.deepEqual(G.score, [0, 0]);
 });
