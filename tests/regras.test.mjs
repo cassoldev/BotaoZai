@@ -302,3 +302,10 @@ test('batida peça x bola: a bola sai na linha dos centros e a energia nunca aum
     assert.ok(.5 * 5 * (p.vx ** 2 + p.vy ** 2) + .5 * (b.vx ** 2 + b.vy ** 2) < e0, 'energia não aumenta');
   }
 });
+
+test('terceira cor é opcional e validada', () => {
+  assert.equal(clean({}).c3, null);
+  assert.equal(clean({ c3: '#112233' }).c3, '#112233');
+  assert.equal(clean({ c3: 'azul' }).c3, null);
+  assert.equal(fixColors([clean({ c3: '#112233' }), clean({ c3: '#445566' })])[0].c3, '#112233', 'a troca de cores iguais não mexe na borda');
+});

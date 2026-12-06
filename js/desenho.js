@@ -27,7 +27,7 @@ export function drawButton(c, x, y, r, L, gk) {
     for (let i = 0; i < n * 2; i++) { const t = i * Math.PI / n, rr = i % 2 ? r * .92 : r; c.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr); }
     c.closePath();
   } else c.arc(x, y, r, 0, 7);
-  c.fillStyle = b; c.fill();
+  c.fillStyle = L.c3 || b; c.fill(); // borda: 3ª cor, se o time tiver
   const f = r * .8;
   c.save(); c.beginPath(); c.arc(x, y, f, 0, 7); c.clip();
   c.fillStyle = a; c.fillRect(x - f, y - f, f * 2, f * 2); c.fillStyle = b; c.strokeStyle = b;
@@ -59,7 +59,7 @@ export function drawGK(c, x, y, L, sel, a = 0) {
   c.save(); c.translate(x, y); c.rotate(a);
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.roundRect(-GKW + 2, -GKH + 4, w, h, 2); c.fill();
   c.beginPath(); c.roundRect(-GKW, -GKH, w, h, 2); c.fillStyle = L.c2; c.fill();
-  c.lineWidth = 3; c.strokeStyle = L.c1; c.stroke();
+  c.lineWidth = 3; c.strokeStyle = L.c3 || L.c1; c.stroke();
   if (sel) { c.strokeStyle = 'rgba(245,197,24,.95)'; c.lineWidth = 3; c.beginPath(); c.roundRect(-GKW - 8, -GKH - 8, w + 16, h + 16, 6); c.stroke(); }
   c.restore();
 }

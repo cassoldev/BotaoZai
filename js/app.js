@@ -50,6 +50,9 @@ $('tName').value = look.name; $('c1').value = look.c1; $('c2').value = look.c2;
 $('tName').oninput = (e) => { look.name = e.target.value.slice(0, 14) || DEF.name; saveLook(look); aoMudarTime(); };
 $('c1').oninput = (e) => mudou('c1', e.target.value);
 $('c2').oninput = (e) => mudou('c2', e.target.value);
+$('c3on').checked = !!look.c3; $('c3').value = look.c3 || '#ffffff'; $('c3').disabled = !look.c3;
+$('c3on').onchange = (e) => { $('c3').disabled = !e.target.checked; mudou('c3', e.target.checked ? $('c3').value : null); };
+$('c3').oninput = (e) => mudou('c3', e.target.value);
 renderPreview();
 
 /* ---------- salas ---------- */
