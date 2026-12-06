@@ -1,5 +1,5 @@
 // Desenho no canvas: botões, bola, goleiro, mesa e a cena da partida.
-import { W, H, R, FR, TW, TH, CW, CH, OX, OY, GX0, GX1, POST, GK, PULL, gkY } from './fisica.js';
+import { W, H, R, FR, TW, TH, CW, CH, OX, OY, GX0, GX1, POST, GKW, GKH, PULL, gkY } from './fisica.js';
 import { canAct, canGk } from './regras.js';
 
 // Vista: em tela deitada a mesa gira 90° (ataque para a direita); o convidado gira mais 180°.
@@ -50,13 +50,11 @@ export function drawBall(c, x, y, r) {
   c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
 }
 export function drawGK(c, x, y, L, sel) {
-  const s = GK * 2;
-  c.save(); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.roundRect(x - GK + 3, y - GK + 5, s, s, 5); c.fill(); c.restore();
-  c.beginPath(); c.roundRect(x - GK, y - GK, s, s, 5); c.fillStyle = L.c2; c.fill();
-  c.lineWidth = 6; c.strokeStyle = L.c1; c.stroke();
-  const g = c.createLinearGradient(0, y - GK, 0, y + GK); g.addColorStop(0, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(0,0,0,.2)');
-  c.fillStyle = g; c.beginPath(); c.roundRect(x - GK, y - GK, s, s, 5); c.fill();
-  if (sel) { c.strokeStyle = 'rgba(245,197,24,.95)'; c.lineWidth = 4; c.beginPath(); c.roundRect(x - GK - 7, y - GK - 7, s + 14, s + 14, 9); c.stroke(); }
+  const w = GKW * 2, h = GKH * 2;
+  c.save(); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.roundRect(x - GKW + 2, y - GKH + 4, w, h, 2); c.fill(); c.restore();
+  c.beginPath(); c.roundRect(x - GKW, y - GKH, w, h, 2); c.fillStyle = L.c2; c.fill();
+  c.lineWidth = 3; c.strokeStyle = L.c1; c.stroke();
+  if (sel) { c.strokeStyle = 'rgba(245,197,24,.95)'; c.lineWidth = 3; c.beginPath(); c.roundRect(x - GKW - 8, y - GKH - 8, w + 16, h + 16, 6); c.stroke(); }
 }
 
 function pitch(c) {

@@ -2,12 +2,14 @@
 // Escala: 5 px = 1 cm. Mesa 2,0 x 1,4 m com campo a 10 cm das bordas (regra de três toques).
 export const W = 700, H = 1000, R = 50, FR = 10;
 export const TW = W + 2 * R, TH = H + 2 * R, CW = TW + 2 * FR, CH = TH + 2 * FR, OX = FR + R, OY = FR + R;
-export const GX0 = W / 2 - 100, GX1 = W / 2 + 100, POST = 6, GK = 22; // GK: meio lado do goleiro, uma caixa quadrada de 44 px (~9 cm)
+export const GX0 = W / 2 - 100, GX1 = W / 2 + 100, POST = 6;
+// Goleiro retangular: 6 x 2 cm, as medidas máximas da face retangular na regra baiana (meio lado em px)
+export const GKW = 15, GKH = 5;
 export const VMAX = 1500, PULL = 150, HALF = 180, DT = 1 / 240;
 export const FORMS = { '4-4-2': [4, 4, 2], '4-3-3': [4, 3, 3], '3-5-2': [3, 5, 2], '4-5-1': [4, 5, 1], '5-3-2': [5, 3, 2], '3-4-3': [3, 4, 3] };
 
-export const gkY = (t) => (t ? 4 - GK : H + GK - 4); // a frente da caixa fica 4 px dentro do campo
-export const gkClamp = (x) => Math.max(GX0 + GK + POST + 2, Math.min(GX1 - GK - POST - 2, x));
+export const gkY = (t) => (t ? 4 - GKH : H + GKH - 4); // a frente do goleiro fica 4 px dentro do campo
+export const gkClamp = (x) => Math.max(GX0 + GKW + POST + 2, Math.min(GX1 - GKW - POST - 2, x));
 
 // ids: 0 bola, 1-10 time 0 (embaixo, ataca para cima), 11-20 time 1 (em cima)
 export function formation(looks) {
@@ -56,9 +58,9 @@ export function physics(G, dt) {
         if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; }
       }
     }
-    for (let t = 0; t < 2; t++) { // goleiros: caixa quadrada parada, movida só pela mão
+    for (let t = 0; t < 2; t++) { // goleiros: bloco retangular parado, movido só pela mão
       const gx = G.gk[t].x, gy = gkY(t);
-      const qx = Math.max(gx - GK, Math.min(gx + GK, b.x)), qy = Math.max(gy - GK, Math.min(gy + GK, b.y));
+      const qx = Math.max(gx - GKW, Math.min(gx + GKW, b.x)), qy = Math.max(gy - GKH, Math.min(gy + GKH, b.y));
       const dx = b.x - qx, dy = b.y - qy, d = Math.hypot(dx, dy);
       if (d < b.r) {
         let nx, ny; // normal para fora; se o centro entrou na caixa, sai pelo lado do campo
