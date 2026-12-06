@@ -34,7 +34,7 @@ export function formation(looks) {
     FORMS[looks[t].form].forEach((q, row) => {
       for (let i = 0; i < q; i++) {
         const y = YS[row] * H;
-        B.push({ x: (i + 1) / (q + 1) * W, y: t ? H - y : y, vx: 0, vy: 0, r: 15, m: 5, t });
+        B.push({ x: (i + 1) / (q + 1) * W, y: t ? H - y : y, vx: 0, vy: 0, r: 18, m: 5, t });
       }
     });
   }

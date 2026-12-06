@@ -20,7 +20,7 @@ test('toda formação tem 10 botões por time, sem sobreposição', () => {
     const B = formation([{ form: f }, { form: f }]);
     for (const t of [0, 1]) assert.equal(B.filter((b) => b.t === t).length, 10, f);
     for (let i = 1; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
-      assert.ok(Math.hypot(B[i].x - B[j].x, B[i].y - B[j].y) >= 30, `${f}: ${i} e ${j}`);
+      assert.ok(Math.hypot(B[i].x - B[j].x, B[i].y - B[j].y) >= 36, `${f}: ${i} e ${j}`);
     }
   }
 });
