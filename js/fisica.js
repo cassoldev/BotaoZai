@@ -3,9 +3,9 @@
 export const W = 700, H = 1000, R = 50, FR = 10;
 export const TW = W + 2 * R, TH = H + 2 * R, CW = TW + 2 * FR, CH = TH + 2 * FR, OX = FR + R, OY = FR + R;
 export const GX0 = W / 2 - 100, GX1 = W / 2 + 100, POST = 6, MG = 40;
-// Goleiro retangular de 12 x 4 cm (meio lado em px); maior que o limite de 6 x 2 cm da regra baiana, a pedido
+// Goleiro retangular de 14,4 x 4 cm (meio lado em px); maior que o limite de 6 x 2 cm da regra baiana, a pedido
 // Círculo central de 15 cm de raio; pequena área de 48 x 12 cm onde o goleiro se posiciona
-export const GKW = 30, GKH = 10;
+export const GKW = 36, GKH = 10;
 export const VMAX = 2300, BOLA_MAX = 3200, PULL = 150, HALF = 300, DT = 1 / 240;
 export const FORMS = { '4-4-2': [4, 4, 2], '4-3-3': [4, 3, 3], '3-5-2': [3, 5, 2], '4-5-1': [4, 5, 1], '5-3-2': [5, 3, 2], '3-4-3': [3, 4, 3] };
 
