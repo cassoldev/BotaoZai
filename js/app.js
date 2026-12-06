@@ -18,9 +18,9 @@ const big = $('big').getContext('2d'), row = $('row').getContext('2d'), fp = $('
 Object.keys(FORMS).forEach((k) => $('form').add(new Option(k, k)));
 $('form').value = look.form;
 function renderPreview() {
-  big.clearRect(0, 0, 340, 340); drawButton(big, 170, 170, 150, look, '2');
+  big.clearRect(0, 0, 340, 340); drawButton(big, 170, 170, 150, look);
   row.clearRect(0, 0, 1000, 200);
-  for (let i = 0; i < 5; i++) drawButton(row, 100 + i * 200, 100, 80, look, String(i + 2));
+  for (let i = 0; i < 5; i++) drawButton(row, 100 + i * 200, 100, 80, look);
   document.querySelectorAll('.sw').forEach((s) => {
     const c = s.firstChild.getContext('2d'), p = s.dataset.pat;
     c.clearRect(0, 0, 104, 104); drawButton(c, 52, 52, 48, { ...look, pat: p });
@@ -28,8 +28,8 @@ function renderPreview() {
   });
   document.querySelectorAll('[data-rim]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.rim === look.rim));
   fp.clearRect(0, 0, 260, 347);
-  formation([look, look]).slice(1, 11).forEach((b) => drawButton(fp, b.x / W * 260, 40 + (b.y / H - .57) / .27 * 260, 17, look, String(b.n), false));
-  drawGK(fp, 130, 334, look, false, false);
+  formation([look, look]).slice(1, 11).forEach((b) => drawButton(fp, b.x / W * 260, 40 + (b.y / H - .57) / .27 * 260, 17, look));
+  drawGK(fp, 130, 330, look, false);
 }
 const mudou = (campo, valor) => { look[campo] = valor; saveLook(look); renderPreview(); };
 $('form').onchange = (e) => mudou('form', e.target.value);

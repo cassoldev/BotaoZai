@@ -59,6 +59,14 @@ test('pedir chute: defensor posiciona o goleiro e o chute entra', () => {
   assert.deepEqual(G.score, [1, 0]); assert.equal(G.phase, 'goal');
 });
 
+test('gol sem pedir chute não vale: vira tiro de meta', () => {
+  const G = novo(); G.gk[1].x = 290; // goleiro fora da linha do chute
+  jogada(G, [350, 250], [350, 200], 0, -1500);
+  assert.deepEqual(G.score, [0, 0]);
+  assert.match(G.msg.text, /não vale/); assert.match(G.msg.text, /Tiro de meta/);
+  assert.equal(G.turn, 1);
+});
+
 test('goleiro bem posicionado defende', () => {
   const G = novo();
   Object.assign(G.bodies[9], { x: 350, y: 250 }); Object.assign(G.bodies[0], { x: 350, y: 200 });

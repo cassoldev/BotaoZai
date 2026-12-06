@@ -2,23 +2,22 @@
 // Escala: 5 px = 1 cm. Mesa 2,0 x 1,4 m com campo a 10 cm das bordas (regra de três toques).
 export const W = 700, H = 1000, R = 50, FR = 24;
 export const TW = W + 2 * R, TH = H + 2 * R, CW = TW + 2 * FR, CH = TH + 2 * FR, OX = FR + R, OY = FR + R;
-export const GX0 = W / 2 - 100, GX1 = W / 2 + 100, POST = 6, GR = 14, GHW = 22;
+export const GX0 = W / 2 - 100, GX1 = W / 2 + 100, POST = 6, GK = 22; // GK: meio lado do goleiro, uma caixa quadrada de 44 px (~9 cm)
 export const VMAX = 1500, PULL = 150, HALF = 180, DT = 1 / 240;
 export const FORMS = { '4-4-2': [4, 4, 2], '4-3-3': [4, 3, 3], '3-5-2': [3, 5, 2], '4-5-1': [4, 5, 1], '5-3-2': [5, 3, 2], '3-4-3': [3, 4, 3] };
 
-export const gkY = (t) => (t ? -10 : H + 10);
-export const gkClamp = (x) => Math.max(GX0 + GHW + GR + 4, Math.min(GX1 - GHW - GR - 4, x));
+export const gkY = (t) => (t ? 4 - GK : H + GK - 4); // a frente da caixa fica 4 px dentro do campo
+export const gkClamp = (x) => Math.max(GX0 + GK + POST + 2, Math.min(GX1 - GK - POST - 2, x));
 
 // ids: 0 bola, 1-10 time 0 (embaixo, ataca para cima), 11-20 time 1 (em cima)
 export function formation(looks) {
   const B = [{ x: W / 2, y: H / 2, vx: 0, vy: 0, r: 7, m: 1, t: -1 }];
   const YS = [.84, .7, .57]; // defesa, meio, ataque (time de baixo)
   for (let t = 0; t < 2; t++) {
-    let n = 2;
     FORMS[looks[t].form].forEach((q, row) => {
       for (let i = 0; i < q; i++) {
         const y = YS[row] * H;
-        B.push({ x: (i + 1) / (q + 1) * W, y: t ? H - y : y, vx: 0, vy: 0, r: 15, m: 5, t, n: n++ });
+        B.push({ x: (i + 1) / (q + 1) * W, y: t ? H - y : y, vx: 0, vy: 0, r: 15, m: 5, t });
       }
     });
   }
@@ -57,11 +56,14 @@ export function physics(G, dt) {
         if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; }
       }
     }
-    for (let t = 0; t < 2; t++) { // goleiros: cápsula parada, movida só pela mão
-      const gx = G.gk[t].x, gy = gkY(t), qx = Math.max(gx - GHW, Math.min(gx + GHW, b.x));
-      const dx = b.x - qx, dy = b.y - gy, d = Math.hypot(dx, dy), rr = b.r + GR;
-      if (d < rr && d > 0) {
-        const nx = dx / d, ny = dy / d; b.x = qx + nx * rr; b.y = gy + ny * rr;
+    for (let t = 0; t < 2; t++) { // goleiros: caixa quadrada parada, movida só pela mão
+      const gx = G.gk[t].x, gy = gkY(t);
+      const qx = Math.max(gx - GK, Math.min(gx + GK, b.x)), qy = Math.max(gy - GK, Math.min(gy + GK, b.y));
+      const dx = b.x - qx, dy = b.y - qy, d = Math.hypot(dx, dy);
+      if (d < b.r) {
+        let nx, ny; // normal para fora; se o centro entrou na caixa, sai pelo lado do campo
+        if (d > 0) { nx = dx / d; ny = dy / d; } else { nx = 0; ny = t ? 1 : -1; }
+        b.x = qx + nx * b.r; b.y = qy + ny * b.r;
         const vn = b.vx * nx + b.vy * ny;
         if (vn < 0) { b.vx -= 1.5 * vn * nx; b.vy -= 1.5 * vn * ny; if (b.t < 0) contact(G, b, { t }); }
       }

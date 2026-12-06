@@ -1,9 +1,8 @@
 // Desenho no canvas: botões, bola, goleiro, mesa e a cena da partida.
-import { W, H, R, FR, TW, TH, CW, CH, OX, OY, GX0, GX1, POST, GR, GHW, PULL, gkY } from './fisica.js';
-import { lum } from './times.js';
+import { W, H, R, FR, TW, TH, CW, CH, OX, OY, GX0, GX1, POST, GK, PULL, gkY } from './fisica.js';
 import { canAct, canGk } from './regras.js';
 
-export function drawButton(c, x, y, r, L, label, gk, flip) {
+export function drawButton(c, x, y, r, L, gk) {
   const a = gk ? L.c2 : L.c1, b = gk ? L.c1 : L.c2;
   c.save(); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x + r * .12, y + r * .2, r, r * .97, 0, 0, 7); c.fill(); c.restore();
   c.beginPath();
@@ -28,12 +27,6 @@ export function drawButton(c, x, y, r, L, label, gk, flip) {
   const g = c.createRadialGradient(x - r * .35, y - r * .4, r * .05, x, y, r);
   g.addColorStop(0, 'rgba(255,255,255,.42)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.2)');
   c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-  if (label) {
-    c.font = 'bold ' + Math.round(r * .78) + 'px Figtree,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const dark = lum(a) > .55; c.lineJoin = 'round'; c.lineWidth = r * .16;
-    c.strokeStyle = dark ? '#fff' : '#111'; c.fillStyle = dark ? '#111' : '#fff';
-    c.save(); c.translate(x, y); c.rotate(flip ? Math.PI : 0); c.strokeText(label, 0, r * .04); c.fillText(label, 0, r * .04); c.restore();
-  }
 }
 export function drawBall(c, x, y, r) {
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(x + r * .2, y + r * .3, r, 0, 7); c.fill();
@@ -45,18 +38,14 @@ export function drawBall(c, x, y, r) {
   g.addColorStop(0, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(0,0,0,.22)');
   c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
 }
-export function drawGK(c, x, y, L, flip, sel) {
-  const w = GHW + GR;
-  c.save(); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.roundRect(x - w + 3, y - GR + 5, w * 2, GR * 2, GR); c.fill(); c.restore();
-  c.beginPath(); c.roundRect(x - w, y - GR, w * 2, GR * 2, GR); c.fillStyle = L.c2; c.fill();
-  c.lineWidth = 5; c.strokeStyle = L.c1; c.stroke();
-  const g = c.createLinearGradient(0, y - GR, 0, y + GR); g.addColorStop(0, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(0,0,0,.2)');
-  c.fillStyle = g; c.beginPath(); c.roundRect(x - w, y - GR, w * 2, GR * 2, GR); c.fill();
-  if (sel) { c.strokeStyle = 'rgba(245,197,24,.95)'; c.lineWidth = 4; c.beginPath(); c.roundRect(x - w - 6, y - GR - 6, w * 2 + 12, GR * 2 + 12, GR + 6); c.stroke(); }
-  c.save(); c.translate(x, y); c.rotate(flip ? Math.PI : 0);
-  c.font = 'bold 18px Figtree,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.lineJoin = 'round'; c.lineWidth = 4; const dark = lum(L.c2) > .55; c.strokeStyle = dark ? '#fff' : '#111'; c.fillStyle = dark ? '#111' : '#fff';
-  c.strokeText('1', 0, 1); c.fillText('1', 0, 1); c.restore();
+export function drawGK(c, x, y, L, sel) {
+  const s = GK * 2;
+  c.save(); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.roundRect(x - GK + 3, y - GK + 5, s, s, 5); c.fill(); c.restore();
+  c.beginPath(); c.roundRect(x - GK, y - GK, s, s, 5); c.fillStyle = L.c2; c.fill();
+  c.lineWidth = 6; c.strokeStyle = L.c1; c.stroke();
+  const g = c.createLinearGradient(0, y - GK, 0, y + GK); g.addColorStop(0, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(0,0,0,.2)');
+  c.fillStyle = g; c.beginPath(); c.roundRect(x - GK, y - GK, s, s, 5); c.fill();
+  if (sel) { c.strokeStyle = 'rgba(245,197,24,.95)'; c.lineWidth = 4; c.beginPath(); c.roundRect(x - GK - 7, y - GK - 7, s + 14, s + 14, 9); c.stroke(); }
 }
 
 function pitch(c) {
@@ -89,12 +78,12 @@ export function draw(ctx, G, cv) {
   if (G.flip) { ctx.translate(CW, CH); ctx.rotate(Math.PI); }
   pitch(ctx);
   const gsel = canGk(G);
-  for (let t = 0; t < 2; t++) drawGK(ctx, G.gk[t].x, gkY(t), G.looks[t], G.flip, gsel && t === 1 - G.turn);
+  for (let t = 0; t < 2; t++) drawGK(ctx, G.gk[t].x, gkY(t), G.looks[t], gsel && t === 1 - G.turn);
   const sel = canAct(G);
   G.bodies.forEach((b, i) => {
     if (!i) return;
     if (sel && b.t === G.turn && (G.lock === null || G.lock === i)) { ctx.strokeStyle = 'rgba(245,197,24,.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 5, 0, 7); ctx.stroke(); }
-    drawButton(ctx, b.x, b.y, b.r, G.looks[b.t], String(b.n), false, G.flip);
+    drawButton(ctx, b.x, b.y, b.r, G.looks[b.t]);
   });
   drawBall(ctx, G.bodies[0].x, G.bodies[0].y, G.bodies[0].r);
   const d = G.drag;

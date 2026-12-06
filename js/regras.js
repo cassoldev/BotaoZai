@@ -57,9 +57,10 @@ function handleOut(G) { // bola fora: lateral, escanteio ou tiro de meta
   G.out = null; G.mv = null; G.shot = false;
   G.bodies.forEach((b) => { b.vx = b.vy = 0; });
   let taker = 1 - lt;
-  if (o.side) { say(G, 'Lateral do ' + G.looks[taker].name); bl.x = bl.x < 0 ? 14 : W - 14; bl.y = Math.max(40, Math.min(H - 40, bl.y)); }
-  else if (lt === o.end) { say(G, 'Escanteio do ' + G.looks[taker].name); bl.x = bl.x < W / 2 ? 14 : W - 14; bl.y = o.end ? 14 : H - 14; }
-  else { taker = o.end; say(G, 'Tiro de meta do ' + G.looks[taker].name); bl.x = W / 2; bl.y = o.end ? 70 : H - 70; }
+  const pre = o.anulado ? 'Sem chute pedido, o gol não vale. ' : '';
+  if (o.side) { say(G, pre + 'Lateral do ' + G.looks[taker].name); bl.x = bl.x < 0 ? 14 : W - 14; bl.y = Math.max(40, Math.min(H - 40, bl.y)); }
+  else if (lt === o.end) { say(G, pre + 'Escanteio do ' + G.looks[taker].name); bl.x = bl.x < W / 2 ? 14 : W - 14; bl.y = o.end ? 14 : H - 14; }
+  else { taker = o.end; say(G, pre + 'Tiro de meta do ' + G.looks[taker].name); bl.x = W / 2; bl.y = o.end ? 70 : H - 70; }
   for (const b of G.bodies) { // afasta botões que ficaram em cima da bola
     if (b === bl) continue;
     const dx = b.x - bl.x, dy = b.y - bl.y, d = Math.hypot(dx, dy), need = b.r + bl.r + 6;
@@ -92,7 +93,11 @@ export function simulate(G, dt) {
   if (G.phase === 'moving') {
     G.acc += dt; G.mv.t += dt;
     for (; G.acc >= DT && G.phase === 'moving' && !G.out; G.acc -= DT) physics(G, DT);
-    if (G.out) { if (G.out.goal !== undefined) goal(G, G.out.goal); else handleOut(G); }
+    if (G.out) {
+      if (G.out.goal === undefined) handleOut(G);
+      else if (G.shot) goal(G, G.out.goal); // gol só vale com chute pedido e goleiro posicionado
+      else { G.out = { end: G.out.goal ? 0 : 1, anulado: true }; handleOut(G); }
+    }
     else if (G.phase === 'moving' && (G.bodies.every((b) => !b.vx && !b.vy) || G.mv.t > 10)) {
       G.bodies.forEach((b) => { b.vx = b.vy = 0; }); resolveMove(G);
     }
