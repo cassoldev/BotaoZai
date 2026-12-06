@@ -273,8 +273,7 @@ cv.onpointerdown = (e) => {
   const p = world(e);
   if (canCobr(G)) {
     const i = G.bodies.findIndex((b, i) => i && b.t === G.turn && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16);
-    if (i > 0) { if (G.mode === 'guest') send({ t: 'cobrar', id: i }); else cobrar(G, i); }
-    return;
+    if (i > 0) { if (G.mode === 'guest') send({ t: 'cobrar', id: i }); else cobrar(G, i); return; }
   }
   if (canGk(G)) { // meio do goleiro: arrasta; pontas: gira; fora dele: leva o goleiro até o dedo
     const g = G.gk[1 - G.turn], z = zonaGk(g, p.x, p.y);
@@ -282,8 +281,8 @@ cv.onpointerdown = (e) => {
     if (!z) moveGk(p);
     cv.setPointerCapture(e.pointerId); return;
   }
-  if (!canAct(G)) return;
-  const b = G.bodies.find((b, i) => podeJogar(G, i) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16);
+  // fora da sua vez (ou sem peça na mira), arrastar o fundo move a câmera
+  const b = canAct(G) ? G.bodies.find((b, i) => podeJogar(G, i) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16) : null;
   if (b) { G.drag = { b, x: p.x, y: p.y }; cv.setPointerCapture(e.pointerId); }
   else if (G.z > 1) { G.pan = [e.clientX, e.clientY, e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); }
 };
