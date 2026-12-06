@@ -8,6 +8,7 @@ import { drawButton, drawGK, draw, vista, aoCampo, paraVista } from './desenho.j
 import { novaRede } from './rede.js';
 import * as TN from './torneio.js';
 import { nomeDaRodada, campeao } from './chaves.js';
+import { botJoga } from './bot.js';
 
 const $ = (id) => document.getElementById(id);
 // tela: automática (pela forma da janela), em pé ou deitada
@@ -58,7 +59,7 @@ renderPreview();
 /* ---------- salas ---------- */
 const sala = novaRede(), partida = novaRede(); // sala: sala avulsa ou do torneio; partida: jogo do torneio
 let canal = sala, aguardando = null;
-let R = null; // sala avulsa: { papel: 'host' | 'conv', code, anf, conv, pronto } (anf/conv = times; pronto = convidado pronto)
+let R = null; // sala avulsa: { papel: 'host' | 'conv', code, anf, conv, pronto, bot } (anf/conv = times; pronto = convidado pronto; bot = o adversário é o bot)
 const send = (m) => canal.send(m);
 // O painel "Seu time" fica na tela inicial, na sala e no lobby do torneio: muda de lugar conforme a tela.
 function moverTray(destino) { const t = $('tray'), alvo = destino ? $(destino) : $('home'); if (t.parentNode !== alvo) alvo.appendChild(t); }
@@ -89,6 +90,7 @@ function renderSala() {
   add(host ? look : R.anf, 'Anfitrião', host);
   if (host ? R.conv : true) add(host ? R.conv : look, 'Convidado', !host);
   else { const li = document.createElement('li'); li.textContent = 'Aguardando o adversário entrar…'; ul.appendChild(li); }
+  $('sBot').hidden = !host || (!!R.conv && !R.bot); $('sBot').textContent = R.bot ? 'Remover bot' : 'Adicionar bot';
   $('sComecar').hidden = !host; $('sComecar').disabled = !(R.conv && R.pronto);
   $('sPronto').hidden = host; $('sPronto').textContent = R.pronto ? 'Não estou pronto' : 'Estou pronto';
   $('sPronto').className = 'btn ' + (R.pronto ? '' : 'main');
@@ -101,7 +103,7 @@ function criarSala() {
   sala.hostRoom({
     codigo: (c) => { R = { papel: 'host', code: c, conv: null, pronto: false }; status(''); mostrarSala(); },
     msg: (m) => {
-      if (m.t === 'join' || m.t === 'look') { if (R && !G) { R.conv = clean(m.look); R.pronto = false; difundirSala(); } } // time novo: o convidado precisa confirmar de novo
+      if (m.t === 'join' || m.t === 'look') { if (R && !G) { R.conv = clean(m.look); R.pronto = false; R.bot = false; difundirSala(); } } // time novo: o convidado precisa confirmar de novo
       else if (m.t === 'pronto') { if (R && R.conv && !G) { R.pronto = !!m.v; difundirSala(); } }
       else if (G && G.mode === 'host') hostCmd(G, m);
     },
@@ -134,7 +136,13 @@ $('sCodigo').onclick = () => {
 };
 $('sComecar').onclick = () => {
   if (!R || R.papel !== 'host' || !R.conv || !R.pronto) return;
-  const looks = fixColors([clean(look), R.conv]); send({ t: 'start', looks }); iniciar(looks, 'host', 0);
+  const looks = fixColors([clean(look), R.conv]);
+  if (!R.bot) send({ t: 'start', looks });
+  iniciar(looks, 'host', 0, null, R.bot);
+};
+$('sBot').onclick = () => { // bot como adversário: já entra pronto
+  if (!R || R.papel !== 'host' || (R.conv && !R.bot)) return;
+  R.bot = !R.bot; R.conv = R.bot ? clean({ ...RIVAL, name: 'Bot' }) : null; R.pronto = R.bot; difundirSala();
 };
 $('sPronto').onclick = () => { if (R && R.papel === 'conv') sala.send({ t: 'pronto', v: !R.pronto }); };
 $('sSair').onclick = () => sair();
@@ -239,11 +247,12 @@ function sairPartida(msg) {
 }
 
 /* ---------- partida ---------- */
-function iniciar(looks, mode, me, info) {
+function iniciar(looks, mode, me, info, bot) {
   if (aguardando) clearTimeout(aguardando.espera);
   aguardando = null;
   G = novoJogo(looks, mode, me, !!info);
   G.torneio = info ? { ...info, reportado: false } : null;
+  if (bot) G.bot = 1; // o time 1 é jogado pelo bot (só no anfitrião)
   Object.assign(G, { z: 1, px: 0, py: 0, seguir: true, zmul: 1, cam0: true, SW: 1, SH: 1, ox: 0, oy: 0, s: 1, pts: new Map(), drag: null, gdrag: false, pan: null, pinch: null, tgt: null, gtgt: null, sent: 0, seen: 0 });
   for (let t = 0; t < 2; t++) {
     $('n' + t).textContent = looks[t].name;
@@ -412,6 +421,7 @@ function frame(t) {
       G.gk.forEach((g, i) => { g.x += (G.gtgt[i][0] - g.x) * .45; g.y += (G.gtgt[i][1] - g.y) * .45; g.a += (G.gtgt[i][2] - g.a) * .45; g.fora = !!G.gtgt[i][3]; });
     }
   } else {
+    if (G.bot !== undefined) botJoga(G, dt);
     simulate(G, dt);
     if (G.mode === 'host' && t - G.sent > 33) { G.sent = t; send(snapshot(G)); }
   }
