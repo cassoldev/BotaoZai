@@ -58,7 +58,7 @@ renderPreview();
 /* ---------- salas ---------- */
 const sala = novaRede(), partida = novaRede(); // sala: sala avulsa ou do torneio; partida: jogo do torneio
 let canal = sala, aguardando = null;
-let R = null; // sala avulsa: { papel: 'host' | 'conv', code, anf, conv } (anf/conv = times dos dois lados)
+let R = null; // sala avulsa: { papel: 'host' | 'conv', code, anf, conv, pronto } (anf/conv = times; pronto = convidado pronto)
 const send = (m) => canal.send(m);
 // O painel "Seu time" fica na tela inicial, na sala e no lobby do torneio: muda de lugar conforme a tela.
 function moverTray(destino) { const t = $('tray'), alvo = destino ? $(destino) : $('home'); if (t.parentNode !== alvo) alvo.appendChild(t); }
@@ -71,7 +71,7 @@ const sair = (msg) => {
 // Quem mudou o time avisa os outros: o anfitrião redistribui, o convidado manda para o anfitrião.
 function aoMudarTime() {
   if (R && R.papel === 'host') difundirSala();
-  else if (R) sala.send({ t: 'look', look });
+  else if (R) { R.pronto = false; sala.send({ t: 'look', look }); renderSala(); } // mudar o time desfaz o "pronto"
   else if (TN.torneio()) TN.atualizarNome(look.name);
 }
 function mostrarSala() {
@@ -84,25 +84,28 @@ function renderSala() {
   const add = (L, rotulo, eu) => {
     const li = document.createElement('li'), chip = document.createElement('span');
     chip.className = 'chip'; chip.style.background = L.c1; chip.style.borderColor = L.c2;
-    li.append(chip, document.createTextNode(rotulo + ': ' + L.name + (eu ? ' (você)' : ''))); ul.appendChild(li);
+    li.append(chip, document.createTextNode(rotulo + ': ' + L.name + (eu ? ' (você)' : '') + (rotulo === 'Convidado' ? (R.pronto ? ' · pronto' : ' · ainda montando o time') : ''))); ul.appendChild(li);
   };
   add(host ? look : R.anf, 'Anfitrião', host);
   if (host ? R.conv : true) add(host ? R.conv : look, 'Convidado', !host);
   else { const li = document.createElement('li'); li.textContent = 'Aguardando o adversário entrar…'; ul.appendChild(li); }
-  $('sComecar').hidden = !host; $('sComecar').disabled = !R.conv;
-  $('sInfo').textContent = host ? (R.conv ? 'Tudo pronto: ajuste o seu time se quiser e comece.' : 'Envie o link ao adversário. Enquanto isso, monte o seu time.')
-    : 'Monte o seu time. O anfitrião começa a partida.';
+  $('sComecar').hidden = !host; $('sComecar').disabled = !(R.conv && R.pronto);
+  $('sPronto').hidden = host; $('sPronto').textContent = R.pronto ? 'Não estou pronto' : 'Estou pronto';
+  $('sPronto').className = 'btn ' + (R.pronto ? '' : 'main');
+  $('sInfo').textContent = host ? (!R.conv ? 'Envie o link ao adversário. Enquanto isso, monte o seu time.' : R.pronto ? 'Tudo pronto: ajuste o seu time se quiser e comece.' : 'Aguardando o convidado ficar pronto.')
+    : R.pronto ? 'Você está pronto. Aguardando o anfitrião começar.' : 'Monte o seu time e toque em "Estou pronto".';
 }
-function difundirSala() { sala.send({ t: 'sala', anf: look, conv: R.conv }); if (!G) renderSala(); }
+function difundirSala() { sala.send({ t: 'sala', anf: look, conv: R.conv, pronto: R.pronto }); if (!G) renderSala(); }
 function criarSala() {
   status('Criando sala…');
   sala.hostRoom({
-    codigo: (c) => { R = { papel: 'host', code: c, conv: null }; status(''); mostrarSala(); },
+    codigo: (c) => { R = { papel: 'host', code: c, conv: null, pronto: false }; status(''); mostrarSala(); },
     msg: (m) => {
-      if (m.t === 'join' || m.t === 'look') { if (R && !G) { R.conv = clean(m.look); difundirSala(); } }
+      if (m.t === 'join' || m.t === 'look') { if (R && !G) { R.conv = clean(m.look); R.pronto = false; difundirSala(); } } // time novo: o convidado precisa confirmar de novo
+      else if (m.t === 'pronto') { if (R && R.conv && !G) { R.pronto = !!m.v; difundirSala(); } }
       else if (G && G.mode === 'host') hostCmd(G, m);
     },
-    fechou: () => { if (G) sair('O adversário saiu da partida.'); else if (R) { R.conv = null; difundirSala(); } },
+    fechou: () => { if (G) sair('O adversário saiu da partida.'); else if (R) { R.conv = null; R.pronto = false; difundirSala(); } },
     erro: (t) => status('Erro de conexão: ' + t),
   });
 }
@@ -113,7 +116,7 @@ function entrarSala(code) {
     msg: (m) => {
       if (m.t === 'start') iniciar(m.looks.map(clean), 'guest', 1);
       else if (m.t === 's' && G && G.mode === 'guest') applySnap(G, m);
-      else if (m.t === 'sala') { if (!G) { R = { papel: 'conv', code, anf: clean(m.anf), conv: clean(m.conv) }; status(''); mostrarSala(); } }
+      else if (m.t === 'sala') { if (!G) { R = { papel: 'conv', code, anf: clean(m.anf), conv: clean(m.conv), pronto: !!m.pronto }; status(''); mostrarSala(); } }
       else TN.mensagem(m); // o organizador respondeu como torneio
     },
     fechou: () => sair(TN.torneio() ? 'O organizador saiu do torneio.' : 'A sala foi encerrada.'),
@@ -130,9 +133,10 @@ $('sCodigo').onclick = () => {
   try { navigator.clipboard.writeText(linkConvite($('sCodigo').textContent)); $('sInfo').textContent = 'Link de convite copiado.'; } catch (e) { /* sem área de transferência */ }
 };
 $('sComecar').onclick = () => {
-  if (!R || R.papel !== 'host' || !R.conv) return;
+  if (!R || R.papel !== 'host' || !R.conv || !R.pronto) return;
   const looks = fixColors([clean(look), R.conv]); send({ t: 'start', looks }); iniciar(looks, 'host', 0);
 };
+$('sPronto').onclick = () => { if (R && R.papel === 'conv') sala.send({ t: 'pronto', v: !R.pronto }); };
 $('sSair').onclick = () => sair();
 $('bLocal').onclick = () => iniciar(fixColors([clean(look), RIVAL]), 'local', 0);
 $('exit').onclick = () => {
