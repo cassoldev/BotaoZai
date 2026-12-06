@@ -57,8 +57,17 @@
       <div class="form"><select id="form" aria-label="Formação"></select><canvas id="fprev" width="260" height="347" aria-hidden="true"></canvas></div>
     </fieldset>
     <fieldset><legend>Desenho</legend><div id="pats"></div></fieldset>
-    <fieldset><legend>Borda</legend>
-      <div class="seg"><button type="button" data-rim="lisa">Lisa</button><button type="button" data-rim="serr">Serrilhada</button></div>
+    <fieldset><legend>Formato da borda</legend>
+      <div class="seg" data-campo="rim"><button type="button" data-v="lisa">Lisa</button><button type="button" data-v="serr">Serrilhada</button><button type="button" data-v="grossa">Dentada</button><button type="button" data-v="hex">Hexágono</button></div>
+    </fieldset>
+    <fieldset><legend>Marca no centro</legend>
+      <div class="seg" data-campo="miolo"><button type="button" data-v="nenhum">Nenhuma</button><button type="button" data-v="ponto">Ponto</button><button type="button" data-v="estrela">Estrela</button><button type="button" data-v="anel">Anel</button></div>
+    </fieldset>
+    <fieldset><legend>Acabamento</legend>
+      <div class="seg" data-campo="brilho"><button type="button" data-v="brilho">Brilhante</button><button type="button" data-v="fosco">Fosco</button></div>
+    </fieldset>
+    <fieldset><legend>Cor do goleiro</legend>
+      <div class="seg" data-campo="gkc"><button type="button" data-v="c2">Secundária</button><button type="button" data-v="c1">Principal</button><button type="button" data-v="c3">Terceira</button></div>
     </fieldset>
     <canvas id="row" width="1000" height="200" aria-hidden="true"></canvas>
     <p class="hint">Salvo automaticamente neste navegador.</p>

@@ -50,8 +50,8 @@ fieldset{border:0;margin:0;padding:0}
 .sw{padding:2px;border-radius:50%;border:3px solid transparent;background:var(--campo);cursor:pointer;line-height:0}
 .sw[aria-pressed=true]{border-color:var(--ouro)}
 .sw canvas{width:52px;height:52px}
-.seg{display:flex;gap:8px;margin-top:6px}
-.seg button{flex:1;padding:8px;min-height:44px;border-radius:8px;border:0;background:#36363c;color:var(--papel);font-weight:700;cursor:pointer}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.seg button{flex:1 1 90px;padding:8px;min-height:44px;border-radius:8px;border:0;background:#36363c;color:var(--papel);font-weight:700;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ouro);color:#141414}
 .form{display:grid;grid-template-columns:1fr 130px;gap:12px;align-items:center}
 #fprev{width:130px;height:auto;aspect-ratio:3/4;border-radius:8px;background:#2f6f45}

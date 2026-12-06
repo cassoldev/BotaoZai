@@ -1,10 +1,14 @@
 // Aparência do time: validação, cores e salvamento local.
 import { FORMS } from './fisica.js';
 
-export const PATS = ['liso', 'listras', 'metade', 'faixa', 'anel', 'pontos'];
-export const PATN = { liso: 'Liso', listras: 'Listras', metade: 'Metade', faixa: 'Faixa', anel: 'Anel', pontos: 'Pontos' };
-export const DEF = { name: 'Zai FC', c1: '#d6402b', c2: '#f3efe2', pat: 'listras', rim: 'serr', form: '4-4-2', c3: null };
-export const RIVAL = { name: 'Visitante', c1: '#2b6fd6', c2: '#f2c230', pat: 'faixa', rim: 'lisa', form: '4-3-3', c3: null };
+export const PATS = ['liso', 'listras', 'metade', 'faixa', 'anel', 'pontos', 'diagonal', 'xadrez', 'cruz', 'gomos', 'losango'];
+export const PATN = { liso: 'Liso', listras: 'Listras', metade: 'Metade', faixa: 'Faixa', anel: 'Anel', pontos: 'Pontos', diagonal: 'Diagonal', xadrez: 'Xadrez', cruz: 'Cruz', gomos: 'Gomos', losango: 'Losango' };
+export const RIMS = ['lisa', 'serr', 'grossa', 'hex']; // formato da borda
+export const MIOLOS = ['nenhum', 'ponto', 'estrela', 'anel']; // marca no centro do botão
+export const ACABS = ['brilho', 'fosco'];
+export const GKCS = ['c2', 'c1', 'c3']; // de qual cor do time é o goleiro
+export const DEF = { name: 'Zai FC', c1: '#d6402b', c2: '#f3efe2', pat: 'listras', rim: 'serr', form: '4-4-2', c3: null, miolo: 'nenhum', brilho: 'brilho', gkc: 'c2' };
+export const RIVAL = { name: 'Visitante', c1: '#2b6fd6', c2: '#f2c230', pat: 'faixa', rim: 'lisa', form: '4-3-3', c3: null, miolo: 'nenhum', brilho: 'brilho', gkc: 'c2' };
 
 // Aceita qualquer coisa (localStorage, rede) e devolve um time válido.
 export function clean(l) {
@@ -12,7 +16,8 @@ export function clean(l) {
   const col = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
   return {
     name: String(l.name || DEF.name).slice(0, 14), c1: col(l.c1, DEF.c1), c2: col(l.c2, DEF.c2), c3: col(l.c3, null), // c3 = cor da borda, opcional
-    pat: PATS.includes(l.pat) ? l.pat : DEF.pat, rim: l.rim === 'lisa' ? 'lisa' : 'serr',
+    pat: PATS.includes(l.pat) ? l.pat : DEF.pat, rim: RIMS.includes(l.rim) ? l.rim : DEF.rim,
+    miolo: MIOLOS.includes(l.miolo) ? l.miolo : DEF.miolo, brilho: ACABS.includes(l.brilho) ? l.brilho : DEF.brilho, gkc: GKCS.includes(l.gkc) ? l.gkc : DEF.gkc,
     form: Object.hasOwn(FORMS, l.form) ? l.form : DEF.form,
   };
 }

@@ -6,6 +6,8 @@ import { campeao } from '../js/chaves.js';
 
 const reg = new Map();
 const esperar = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+// Espera uma condição (os timers do PeerJS falso variam com a carga da máquina).
+const ate = async (fn, ms = 4000) => { for (let t = 0; t < ms && !fn(); t += 10) await esperar(10); return fn(); };
 class Conn {
   constructor() { this.open = false; this.h = {}; this.other = null; }
   on(e, f) { this.h[e] = f; }
@@ -49,7 +51,7 @@ async function montar(n, partida, entram = n) {
     salas[i].joinRoom(code, { aberta: () => salas[i].send({ t: 'join', look: { name: 'P' + i } }), msg: mods[i].mensagem, fechou: () => {}, erro: () => {} });
     await esperar(40);
   }
-  await esperar(80);
+  await ate(() => vistas[0] && vistas[0].nomes.length === entram && vistas.slice(1, entram).every((v) => v && v.nomes.length === entram));
   return { mods, salas, vistas, code };
 }
 
@@ -59,7 +61,7 @@ test('torneio de 6: todos entram, chaves iguais para todos, partidas avançam at
     jogadas.push([i, info.r, info.i]);
     if (info.souHost) setTimeout(() => mods[i].resultado(info.r, info.i, info.a), 5); // o jogador `a` vence; só o anfitrião da partida informa
   });
-  await esperar(300);
+  await ate(() => vistas[0].fase === 'fim' && vistas.every((v) => v.fase === 'fim'));
   assert.equal(vistas[0].nomes.length, 6);
   const c = campeao(vistas[0].br);
   assert.ok(c !== null, 'há campeão');
@@ -81,7 +83,7 @@ test('jogador que sai da sala do torneio perde por W.O. e o torneio continua', a
   const r0 = br.rounds[0];
   const saindo = 3; // jogador 3 fecha a conexão com o organizador
   salas[saindo].reset();
-  await esperar(30);
+  await ate(() => vistas[0].br.rounds[0].some((x) => (x.a === saindo || x.b === saindo) && x.w !== null));
   const p = r0.find((x) => x.a === saindo || x.b === saindo);
   assert.equal(vistas[0].br.rounds[0].find((x) => x.a === saindo || x.b === saindo).w, p.a === saindo ? p.b : p.a, 'o adversário avança');
   travar = false; mods.forEach((m) => m.verificar());
@@ -101,7 +103,7 @@ test('no lobby, quem muda o nome do time aparece com o nome novo para todos', as
   const { mods, vistas } = await montar(4, () => {}, 3); // 3 de 4 entraram: ainda no lobby
   assert.equal(vistas[0].fase, 'lobby'); assert.deepEqual(vistas[0].nomes, ['P0', 'P1', 'P2']);
   mods[2].atualizarNome('Os Craques'); mods[0].atualizarNome('Zai FC');
-  await esperar(100);
+  await ate(() => vistas[1].nomes[2] === 'Os Craques' && vistas[1].nomes[0] === 'Zai FC');
   assert.deepEqual(vistas[0].nomes, ['Zai FC', 'P1', 'Os Craques']);
   assert.deepEqual(vistas[1].nomes, ['Zai FC', 'P1', 'Os Craques'], 'os outros jogadores também veem');
 });

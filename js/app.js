@@ -32,7 +32,7 @@ function renderPreview() {
     c.clearRect(0, 0, 104, 104); drawButton(c, 52, 52, 48, { ...look, pat: p });
     s.setAttribute('aria-pressed', p === look.pat);
   });
-  document.querySelectorAll('[data-rim]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.rim === look.rim));
+  document.querySelectorAll('.seg').forEach((s) => s.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === look[s.dataset.campo])));
   fp.clearRect(0, 0, 260, 347);
   formation([look, look]).slice(1, 11).forEach((b) => drawButton(fp, b.x / W * 260, 40 + (b.y / H - .57) / .27 * 260, 17, look));
   drawGK(fp, 130, 330, look, false);
@@ -45,7 +45,7 @@ PATS.forEach((p) => {
   b.innerHTML = '<canvas width="104" height="104"></canvas>';
   b.onclick = () => mudou('pat', p); $('pats').appendChild(b);
 });
-document.querySelectorAll('[data-rim]').forEach((b) => { b.onclick = () => mudou('rim', b.dataset.rim); });
+document.querySelectorAll('.seg').forEach((s) => s.querySelectorAll('button').forEach((b) => { b.onclick = () => mudou(s.dataset.campo, b.dataset.v); }));
 $('tName').value = look.name; $('c1').value = look.c1; $('c2').value = look.c2;
 $('tName').oninput = (e) => { look.name = e.target.value.slice(0, 14) || DEF.name; saveLook(look); aoMudarTime(); };
 $('c1').oninput = (e) => mudou('c1', e.target.value);

@@ -18,15 +18,27 @@ export function aoCampo(G, vx, vy) {
   return { x: dx * c + dy * s + CW / 2 - OX, y: -dx * s + dy * c + CH / 2 - OY };
 }
 
+// Contorno da borda: círculo, serrilhada fina ou grossa, ou hexágono.
+function contorno(c, x, y, r, rim) {
+  c.beginPath();
+  if (rim === 'serr' || rim === 'grossa') {
+    const n = rim === 'serr' ? 28 : 12, fundo = rim === 'serr' ? .92 : .84;
+    for (let i = 0; i < n * 2; i++) { const t = i * Math.PI / n, rr = i % 2 ? r * fundo : r; c.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr); }
+    c.closePath();
+  } else if (rim === 'hex') {
+    for (let i = 0; i < 6; i++) { const t = i * Math.PI / 3 + Math.PI / 6; c.lineTo(x + Math.cos(t) * r * 1.04, y + Math.sin(t) * r * 1.04); }
+    c.closePath();
+  } else c.arc(x, y, r, 0, 7);
+}
+function estrela(c, x, y, R, r) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r : R; c.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr); }
+  c.closePath();
+}
 export function drawButton(c, x, y, r, L, gk) {
   const a = gk ? L.c2 : L.c1, b = gk ? L.c1 : L.c2;
   c.save(); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x + r * .12, y + r * .2, r, r * .97, 0, 0, 7); c.fill(); c.restore();
-  c.beginPath();
-  if (L.rim === 'serr') {
-    const n = 28;
-    for (let i = 0; i < n * 2; i++) { const t = i * Math.PI / n, rr = i % 2 ? r * .92 : r; c.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr); }
-    c.closePath();
-  } else c.arc(x, y, r, 0, 7);
+  contorno(c, x, y, r, L.rim);
   c.fillStyle = L.c3 || b; c.fill(); // borda: 3ª cor, se o time tiver
   const f = r * .8;
   c.save(); c.beginPath(); c.arc(x, y, f, 0, 7); c.clip();
@@ -37,12 +49,24 @@ export function drawButton(c, x, y, r, L, gk) {
     case 'faixa': c.fillRect(x - f, y - f * .3, f * 2, f * .6); break;
     case 'anel': c.lineWidth = f * .26; c.beginPath(); c.arc(x, y, f * .62, 0, 7); c.stroke(); break;
     case 'pontos': for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(x + Math.cos(i * .785) * f * .64, y + Math.sin(i * .785) * f * .64, f * .14, 0, 7); c.fill(); } break;
+    case 'diagonal': c.save(); c.translate(x, y); c.rotate(-Math.PI / 4); c.fillRect(-f * 1.5, -f * .28, f * 3, f * .56); c.restore(); break;
+    case 'xadrez': { const s = f / 2; for (let i = -2; i < 2; i++) for (let k = -2; k < 2; k++) if ((i + k) & 1) c.fillRect(x + i * s, y + k * s, s, s); break; }
+    case 'cruz': c.fillRect(x - f * .2, y - f, f * .4, f * 2); c.fillRect(x - f, y - f * .2, f * 2, f * .4); break;
+    case 'gomos': for (let k = 1; k < 6; k += 2) { c.beginPath(); c.moveTo(x, y); c.arc(x, y, f * 1.5, k * Math.PI / 3, (k + 1) * Math.PI / 3); c.closePath(); c.fill(); } break;
+    case 'losango': c.lineWidth = f * .22; c.lineJoin = 'round'; c.beginPath(); c.moveTo(x, y - f * .72); c.lineTo(x + f * .72, y); c.lineTo(x, y + f * .72); c.lineTo(x - f * .72, y); c.closePath(); c.stroke(); break;
+  }
+  if (L.miolo && L.miolo !== 'nenhum') { // marca no centro, na 3ª cor (ou na secundária)
+    c.fillStyle = c.strokeStyle = L.c3 || b; c.lineJoin = 'round';
+    if (L.miolo === 'ponto') { c.beginPath(); c.arc(x, y, f * .24, 0, 7); c.fill(); }
+    else if (L.miolo === 'estrela') { estrela(c, x, y, f * .5, f * .21); c.fill(); }
+    else { c.lineWidth = f * .12; c.beginPath(); c.arc(x, y, f * .32, 0, 7); c.stroke(); }
   }
   c.restore();
   c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = Math.max(1, r * .04); c.beginPath(); c.arc(x, y, f, 0, 7); c.stroke();
   const g = c.createRadialGradient(x - r * .35, y - r * .4, r * .05, x, y, r);
-  g.addColorStop(0, 'rgba(255,255,255,.42)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.2)');
-  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  if (L.brilho === 'fosco') { g.addColorStop(0, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(0,0,0,.12)'); }
+  else { g.addColorStop(0, 'rgba(255,255,255,.42)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.2)'); }
+  c.fillStyle = g; contorno(c, x, y, r, L.rim); c.fill();
 }
 export function drawBall(c, x, y, r) {
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(x + r * .2, y + r * .3, r, 0, 7); c.fill();
@@ -58,7 +82,7 @@ export function drawGK(c, x, y, L, sel, a = 0) {
   const w = GKW * 2, h = GKH * 2;
   c.save(); c.translate(x, y); c.rotate(a);
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.roundRect(-GKW + 2, -GKH + 4, w, h, 2); c.fill();
-  c.beginPath(); c.roundRect(-GKW, -GKH, w, h, 2); c.fillStyle = L.c2; c.fill();
+  c.beginPath(); c.roundRect(-GKW, -GKH, w, h, 2); c.fillStyle = (L.gkc === 'c3' && !L.c3 ? L.c2 : L[L.gkc || 'c2']); c.fill();
   c.lineWidth = 3; c.strokeStyle = L.c3 || L.c1; c.stroke();
   if (sel) { c.strokeStyle = 'rgba(245,197,24,.95)'; c.lineWidth = 3; c.beginPath(); c.roundRect(-GKW - 8, -GKH - 8, w + 16, h + 16, 6); c.stroke(); }
   c.restore();
