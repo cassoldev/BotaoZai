@@ -2,7 +2,7 @@
 import { W, H, VMAX, PULL, FORMS, formation, zonaGk } from './fisica.js';
 import { PATS, PATN, DEF, RIVAL, clean, loadLook, saveLook, fixColors } from './times.js';
 import {
-  novoJogo, simulate, canAct, canCobr, canGk, alvoCamera, cobrar, podeJogar, reqShot, gkReady, setGk, gkRot, gkAngulo, applyFlick, hostCmd, snapshot, applySnap,
+  novoJogo, simulate, canAct, canCobr, canGk, alvoCamera, cobrar, podeJogar, reqShot, gkReady, setGk, gkAngulo, applyFlick, hostCmd, snapshot, applySnap,
 } from './regras.js';
 import { drawButton, drawGK, draw, vista, aoCampo, paraVista } from './desenho.js';
 import { novaRede } from './rede.js';
@@ -281,7 +281,6 @@ function world(e) { // pixels da tela -> campo, desfazendo zoom e giro
 }
 function moveGk(p) { if (G.mode === 'guest') send({ t: 'gk', x: p.x, y: p.y }); else setGk(G, 1 - G.turn, p.x, p.y); }
 function anguloGk(a) { if (G.mode === 'guest') send({ t: 'gka', a }); else gkAngulo(G, 1 - G.turn, a); }
-function girarGk(d) { if (G.mode === 'guest') send({ t: 'gkr', d }); else gkRot(G, 1 - G.turn, d); }
 cv.onpointerdown = (e) => {
   if (!G) return;
   G.pts.set(e.pointerId, [e.clientX, e.clientY]);
@@ -291,11 +290,13 @@ cv.onpointerdown = (e) => {
     const i = G.bodies.findIndex((b, i) => i && b.t === G.turn && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16);
     if (i > 0) { if (G.mode === 'guest') send({ t: 'cobrar', id: i }); else cobrar(G, i); return; }
   }
-  if (canGk(G)) { // meio do goleiro: arrasta; pontas: gira; fora dele: leva o goleiro até o dedo
+  if (canGk(G)) { // meio do goleiro: arrasta; pontas: gira; em qualquer outro ponto a câmera continua livre
     const g = G.gk[1 - G.turn], z = zonaGk(g, p.x, p.y);
-    G.gdrag = z && z.modo === 'rot' ? z : { modo: 'mov', dx: z ? g.x - p.x : 0, dy: z ? g.y - p.y : 0 };
-    if (!z) moveGk(p);
-    cv.setPointerCapture(e.pointerId); return;
+    if (z) {
+      G.gdrag = z.modo === 'rot' ? z : { modo: 'mov', dx: g.x - p.x, dy: g.y - p.y };
+      cv.setPointerCapture(e.pointerId);
+    } else if (G.z > 1) { G.pan = [e.clientX, e.clientY, e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); }
+    return;
   }
   // fora da sua vez (ou sem peça na mira), arrastar o fundo move a câmera
   const b = canAct(G) ? G.bodies.find((b, i) => podeJogar(G, i) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16) : null;
@@ -351,7 +352,6 @@ function zoomBy(f, cx, cy) {
   if (G.seguir) G.zmul = Math.max(.5, Math.min(3, G.zmul * f)); else zoomAt(cx, cy, G.z * f);
 }
 cv.addEventListener('wheel', (e) => { if (!G) return; e.preventDefault();
-  if (canGk(G)) { girarGk(e.deltaY < 0 ? 1 : -1); return; } // ao posicionar o goleiro, a roda inclina
   zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
 const centro = () => { const r = cv.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 $('zIn').onclick = () => zoomBy(1.3, ...centro());
