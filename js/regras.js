@@ -138,7 +138,7 @@ function resolveMove(G) {
   if (m.foul) { say(G, 'Falta do ' + G.looks[m.team].name + '!'); switchTurn(G, 1 - m.team); }
   else if (shot) switchTurn(G, 1 - m.team); // o chute encerra a jogada
   else if (m.last === m.team) { // a posse continua, com qualquer peça que ainda possa jogar
-    G.cnt[m.id] = (G.cnt[m.id] || 0) + 1;
+    G.cnt = { [m.id]: (G.cnt[m.id] || 0) + 1 }; // só contam os toques seguidos da mesma peça: outra peça tocar zera a anterior
     if (!G.bodies.some((b, i) => podeJogar(G, i))) switchTurn(G, 1 - m.team);
   } else switchTurn(G, 1 - m.team);
   if (G.timeUp) endHalf(G);

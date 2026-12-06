@@ -236,3 +236,20 @@ test('goleiro: ângulo livre pela alça, normalizado e dentro da área', () => {
   hostCmd(host, { t: 'gka', a: Math.PI / 4 }); assert.ok(Math.abs(host.gk[1].a - Math.PI / 4) < 1e-9, 'convidado gira o goleiro dele');
   hostCmd(host, { t: 'gka', a: 'x' }); assert.ok(Math.abs(host.gk[1].a - Math.PI / 4) < 1e-9, 'ângulo inválido é ignorado');
 });
+
+test('3 toques seguidos de uma peça: se outra peça toca, a anterior volta a poder jogar', () => {
+  const G = novo();
+  G.cnt = { 9: 3 };
+  assert.ok(!podeJogar(G, 9));
+  jogada(G, [300, 500], [340, 500], 500, 0, 10); // a peça 10 toca na bola
+  assert.equal(G.turn, 0, 'a posse continua');
+  assert.deepEqual(G.cnt, { 10: 1 });
+  assert.ok(podeJogar(G, 9), 'a peça 9 zerou');
+  assert.ok(podeJogar(G, 10));
+});
+test('a mesma peça tocando 3 vezes seguidas fica travada até outra tocar', () => {
+  const G = novo();
+  G.cnt = { 10: 2 };
+  jogada(G, [300, 500], [340, 500], 500, 0, 10);
+  assert.equal(G.cnt[10], 3); assert.ok(!podeJogar(G, 10)); assert.ok(podeJogar(G, 9));
+});
