@@ -1,5 +1,5 @@
 // Desenho no canvas: botões, bola, goleiro, mesa e a cena da partida.
-import { W, H, R, FR, TW, TH, CW, CH, OX, OY, GX0, GX1, POST, GKW, GKH, PULL, CIRC, AREA_W, AREA_D } from './fisica.js';
+import { W, H, R, FR, TW, TH, CW, CH, OX, OY, GX0, GX1, POST, GKW, GKH, PULL, CIRC, AREA_W, AREA_D, alcaGk } from './fisica.js';
 import { canAct, canCobr, canGk, podeJogar } from './regras.js';
 
 // Vista: em tela deitada a mesa gira 90° (ataque para a direita); o convidado gira mais 180°.
@@ -100,6 +100,13 @@ export function draw(ctx, G, cv) {
     const t = 1 - G.turn;
     ctx.strokeStyle = 'rgba(245,197,24,.9)'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]);
     ctx.strokeRect(W / 2 - AREA_W / 2, t ? 0 : H - AREA_D, AREA_W, AREA_D); ctx.setLineDash([]);
+  }
+  if (gsel) { // alça para girar o goleiro em qualquer ângulo
+    const g = G.gk[1 - G.turn], h = alcaGk(g);
+    ctx.strokeStyle = 'rgba(245,197,24,.95)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(h.x, h.y); ctx.stroke();
+    ctx.fillStyle = '#f5c518'; ctx.beginPath(); ctx.arc(h.x, h.y, 11, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#141414'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(h.x, h.y, 5, 0.6, 5.2); ctx.stroke();
   }
   const sel = canAct(G) || canCobr(G);
   G.bodies.forEach((b, i) => {

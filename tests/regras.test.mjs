@@ -4,8 +4,8 @@ import { W, H, FORMS, formation } from '../js/fisica.js';
 import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo, paraVista } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
-import { CIRC, gkPos, GKW } from '../js/fisica.js';
-import { gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
+import { CIRC, gkPos, GKW, alcaGk } from '../js/fisica.js';
+import { gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
 
 const novo = () => { const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0); G.saida = false; return G; }; // jogo sem a trava da saída de bola
 const rodar = (G) => { let n = 0; while (G.phase === 'moving' && n++ < 3000) simulate(G, 1 / 60); };
@@ -224,4 +224,15 @@ test('torneio: empate no fim vai para o gol de ouro e o primeiro gol acaba o jog
 test('partida avulsa empatada continua terminando em empate', () => {
   const G = novo(); G.half = 2; G.time = 0.05; simulate(G, 0.1);
   assert.equal(G.phase, 'end'); assert.ok(!G.ouro);
+});
+
+test('goleiro: ângulo livre pela alça, normalizado e dentro da área', () => {
+  const G = novo(), g = G.gk[1];
+  gkAngulo(G, 1, 33 * Math.PI / 180); assert.ok(Math.abs(g.a - 33 * Math.PI / 180) < 1e-9);
+  gkAngulo(G, 1, 120 * Math.PI / 180); assert.ok(Math.abs(g.a + 60 * Math.PI / 180) < 1e-9, '120° equivale a -60°');
+  gkAngulo(G, 1, -Math.PI / 4); assert.ok(g.y >= 0 && g.y <= 60 && g.x >= 230 && g.x <= 470);
+  const h = alcaGk(g); assert.ok(Math.hypot(h.x - g.x, h.y - g.y) > GKW, 'a alça fica fora do bloco');
+  const host = novoJogo(fixColors([clean(), RIVAL]), 'host', 0); host.saida = false; host.phase = 'gk'; host.turn = 0;
+  hostCmd(host, { t: 'gka', a: Math.PI / 4 }); assert.ok(Math.abs(host.gk[1].a - Math.PI / 4) < 1e-9, 'convidado gira o goleiro dele');
+  hostCmd(host, { t: 'gka', a: 'x' }); assert.ok(Math.abs(host.gk[1].a - Math.PI / 4) < 1e-9, 'ângulo inválido é ignorado');
 });

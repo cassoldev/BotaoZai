@@ -54,6 +54,13 @@ export function reqShot(G) {
   if (G.phase === 'aim' && !G.shot) { G.phase = 'gk'; say(G, 'Chute pedido: defensor, posicione o goleiro'); } }
 // Goleiro: posição (x, y) e inclinação, sempre dentro da pequena área.
 export function setGk(G, t, x, y) { const g = G.gk[t], p = gkPos(t, x, y === undefined ? g.y : y, g.a); g.x = p.x; g.y = p.y; }
+// Ângulo livre (radianos). O bloco é simétrico, então vale de -90° a 90°.
+export function gkAngulo(G, t, a) {
+  const g = G.gk[t];
+  while (a > Math.PI / 2) a -= Math.PI;
+  while (a < -Math.PI / 2) a += Math.PI;
+  g.a = a; const p = gkPos(t, g.x, g.y, a); g.x = p.x; g.y = p.y;
+}
 export function gkRot(G, t, d) {
   const g = G.gk[t]; g.a = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, g.a + d * Math.PI / 12));
   const p = gkPos(t, g.x, g.y, g.a); g.x = p.x; g.y = p.y;
@@ -76,6 +83,7 @@ export function hostCmd(G, m) {
     applyFlick(G, m.id, vx, vy);
   } else if (m.t === 'shot' && G.turn === 1) reqShot(G);
   else if (m.t === 'gk' && G.phase === 'gk' && G.turn === 0) setGk(G, 1, +m.x || W / 2, +m.y || undefined);
+  else if (m.t === 'gka' && G.phase === 'gk' && G.turn === 0 && Number.isFinite(+m.a)) gkAngulo(G, 1, +m.a);
   else if (m.t === 'gkr' && G.phase === 'gk' && G.turn === 0) gkRot(G, 1, m.d > 0 ? 1 : -1);
   else if (m.t === 'cobrar' && G.turn === 1) cobrar(G, m.id === undefined ? undefined : +m.id);
   else if (m.t === 'ready' && G.phase === 'gk' && G.turn === 0) gkReady(G);
