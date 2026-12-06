@@ -37,7 +37,7 @@ function renderPreview() {
   formation([look, look]).slice(1, 11).forEach((b) => drawButton(fp, b.x / W * 260, 40 + (b.y / H - .57) / .27 * 260, 17, look));
   drawGK(fp, 130, 330, look, false);
 }
-const mudou = (campo, valor) => { look[campo] = valor; saveLook(look); renderPreview(); };
+const mudou = (campo, valor) => { look[campo] = valor; saveLook(look); renderPreview(); aoMudarTime(); };
 $('form').onchange = (e) => mudou('form', e.target.value);
 PATS.forEach((p) => {
   const b = document.createElement('button');
@@ -47,30 +47,59 @@ PATS.forEach((p) => {
 });
 document.querySelectorAll('[data-rim]').forEach((b) => { b.onclick = () => mudou('rim', b.dataset.rim); });
 $('tName').value = look.name; $('c1').value = look.c1; $('c2').value = look.c2;
-$('tName').oninput = (e) => { look.name = e.target.value.slice(0, 14) || DEF.name; saveLook(look); };
+$('tName').oninput = (e) => { look.name = e.target.value.slice(0, 14) || DEF.name; saveLook(look); aoMudarTime(); };
 $('c1').oninput = (e) => mudou('c1', e.target.value);
 $('c2').oninput = (e) => mudou('c2', e.target.value);
 renderPreview();
 
 /* ---------- salas ---------- */
-const sala = novaRede(), partida = novaRede(); // sala: partida avulsa ou sala do torneio; partida: jogo do torneio
+const sala = novaRede(), partida = novaRede(); // sala: sala avulsa ou do torneio; partida: jogo do torneio
 let canal = sala, aguardando = null;
+let R = null; // sala avulsa: { papel: 'host' | 'conv', code, anf, conv } (anf/conv = times dos dois lados)
 const send = (m) => canal.send(m);
+// O painel "Seu time" fica na tela inicial, na sala e no lobby do torneio: muda de lugar conforme a tela.
+function moverTray(destino) { const t = $('tray'), alvo = destino ? $(destino) : $('home'); if (t.parentNode !== alvo) alvo.appendChild(t); }
 const sair = (msg) => {
   if (aguardando) clearTimeout(aguardando.espera);
-  G = null; aguardando = null; sala.reset(); partida.reset(); canal = sala; TN.sair();
-  $('room').hidden = true; $('torneio').hidden = true;
+  G = null; aguardando = null; R = null; sala.reset(); partida.reset(); canal = sala; TN.sair(); moverTray(null);
+  $('salaTela').hidden = true; $('torneio').hidden = true;
   $('game').hidden = true; $('home').hidden = false; $('end').hidden = true; status(msg || '');
 };
+// Quem mudou o time avisa os outros: o anfitrião redistribui, o convidado manda para o anfitrião.
+function aoMudarTime() {
+  if (R && R.papel === 'host') difundirSala();
+  else if (R) sala.send({ t: 'look', look });
+  else if (TN.torneio()) TN.atualizarNome(look.name);
+}
+function mostrarSala() {
+  $('home').hidden = true; $('torneio').hidden = true; $('game').hidden = true; $('salaTela').hidden = false;
+  moverTray('sTray'); renderSala();
+}
+function renderSala() {
+  const host = R.papel === 'host', ul = $('sJogadores');
+  $('sCodigo').textContent = R.code; ul.textContent = '';
+  const add = (L, rotulo, eu) => {
+    const li = document.createElement('li'), chip = document.createElement('span');
+    chip.className = 'chip'; chip.style.background = L.c1; chip.style.borderColor = L.c2;
+    li.append(chip, document.createTextNode(rotulo + ': ' + L.name + (eu ? ' (você)' : ''))); ul.appendChild(li);
+  };
+  add(host ? look : R.anf, 'Anfitrião', host);
+  if (host ? R.conv : true) add(host ? R.conv : look, 'Convidado', !host);
+  else { const li = document.createElement('li'); li.textContent = 'Aguardando o adversário entrar…'; ul.appendChild(li); }
+  $('sComecar').hidden = !host; $('sComecar').disabled = !R.conv;
+  $('sInfo').textContent = host ? (R.conv ? 'Tudo pronto: ajuste o seu time se quiser e comece.' : 'Envie o link ao adversário. Enquanto isso, monte o seu time.')
+    : 'Monte o seu time. O anfitrião começa a partida.';
+}
+function difundirSala() { sala.send({ t: 'sala', anf: look, conv: R.conv }); if (!G) renderSala(); }
 function criarSala() {
-  status('Criando sala…'); $('room').hidden = true;
+  status('Criando sala…');
   sala.hostRoom({
-    codigo: (c) => { $('roomCode').textContent = c; $('room').hidden = false; status('Sala criada. Envie o link ao adversário e aguarde.'); },
+    codigo: (c) => { R = { papel: 'host', code: c, conv: null }; status(''); mostrarSala(); },
     msg: (m) => {
-      if (m.t === 'join') { const looks = fixColors([clean(look), clean(m.look)]); send({ t: 'start', looks }); iniciar(looks, 'host', 0); }
+      if (m.t === 'join' || m.t === 'look') { if (R && !G) { R.conv = clean(m.look); difundirSala(); } }
       else if (G && G.mode === 'host') hostCmd(G, m);
     },
-    fechou: () => sair('O adversário saiu da partida.'),
+    fechou: () => { if (G) sair('O adversário saiu da partida.'); else if (R) { R.conv = null; difundirSala(); } },
     erro: (t) => status('Erro de conexão: ' + t),
   });
 }
@@ -81,9 +110,10 @@ function entrarSala(code) {
     msg: (m) => {
       if (m.t === 'start') iniciar(m.looks.map(clean), 'guest', 1);
       else if (m.t === 's' && G && G.mode === 'guest') applySnap(G, m);
+      else if (m.t === 'sala') { if (!G) { R = { papel: 'conv', code, anf: clean(m.anf), conv: clean(m.conv) }; status(''); mostrarSala(); } }
       else TN.mensagem(m); // o organizador respondeu como torneio
     },
-    fechou: () => sair(TN.torneio() ? 'O organizador saiu do torneio.' : 'A conexão com o anfitrião caiu.'),
+    fechou: () => sair(TN.torneio() ? 'O organizador saiu do torneio.' : 'A sala foi encerrada.'),
     erro: (t) => status(t === 'peer-unavailable' ? 'Sala não encontrada. Confira o código.' : 'Erro de conexão: ' + t),
   });
 }
@@ -93,9 +123,14 @@ $('joinF').onsubmit = (e) => {
   if (c.length === 5) entrarSala(c); else status('O código tem 5 letras ou números.');
 };
 const linkConvite = (c) => location.origin + location.pathname + '?sala=' + c;
-$('roomCode').onclick = () => {
-  try { navigator.clipboard.writeText(linkConvite($('roomCode').textContent)); status('Link de convite copiado.'); } catch (e) { /* sem área de transferência */ }
+$('sCodigo').onclick = () => {
+  try { navigator.clipboard.writeText(linkConvite($('sCodigo').textContent)); $('sInfo').textContent = 'Link de convite copiado.'; } catch (e) { /* sem área de transferência */ }
 };
+$('sComecar').onclick = () => {
+  if (!R || R.papel !== 'host' || !R.conv) return;
+  const looks = fixColors([clean(look), R.conv]); send({ t: 'start', looks }); iniciar(looks, 'host', 0);
+};
+$('sSair').onclick = () => sair();
 $('bLocal').onclick = () => iniciar(fixColors([clean(look), RIVAL]), 'local', 0);
 $('exit').onclick = () => {
   if (!G || !G.torneio) return sair();
@@ -119,10 +154,11 @@ TN.configurar({
   emPartida: () => !!G || !!aguardando,
   partida: (info) => jogarPartida(info),
 });
-function mostrarTorneio() { $('home').hidden = true; $('game').hidden = true; $('torneio').hidden = false; }
+function mostrarTorneio() { $('home').hidden = true; $('game').hidden = true; $('salaTela').hidden = true; $('torneio').hidden = false; }
 function renderTorneio(T) {
   $('tCodigo').textContent = T.tcode || '…';
   const lob = T.fase === 'lobby';
+  moverTray(lob ? 'tTray' : null); // no lobby o jogador ainda ajusta o time
   $('tLobby').hidden = !lob; $('tChaves').hidden = lob;
   const ul = $('tJogadores'); ul.textContent = '';
   T.nomes.forEach((n, i) => { const li = document.createElement('li'); li.textContent = n + (i === T.meu ? ' (você)' : ''); ul.appendChild(li); });
@@ -207,7 +243,7 @@ function iniciar(looks, mode, me, info) {
     $('chip' + t).style.background = looks[t].c1; $('chip' + t).style.borderColor = looks[t].c2;
   }
   $('bBack').textContent = info ? 'Voltar às chaves' : 'Voltar ao início';
-  $('home').hidden = true; $('torneio').hidden = true; $('game').hidden = false; $('end').hidden = true;
+  $('home').hidden = true; $('torneio').hidden = true; $('salaTela').hidden = true; $('game').hidden = false; $('end').hidden = true;
   resize();
 }
 function toast(text) {

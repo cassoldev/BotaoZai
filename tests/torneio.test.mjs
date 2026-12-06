@@ -34,7 +34,7 @@ class Peer {
 globalThis.Peer = Peer;
 
 // Cria `n` jogadores; o 0 é o organizador. `partida(info, i)` decide o que fazer quando uma partida está pronta.
-async function montar(n, partida) {
+async function montar(n, partida, entram = n) {
   reg.clear();
   const mods = [], salas = [], vistas = [];
   for (let i = 0; i < n; i++) {
@@ -45,11 +45,11 @@ async function montar(n, partida) {
   mods[0].criarTorneio(n, { name: 'P0' });
   await esperar(5);
   const code = mods[0].torneio().tcode;
-  for (let i = 1; i < n; i++) {
+  for (let i = 1; i < entram; i++) {
     salas[i].joinRoom(code, { aberta: () => salas[i].send({ t: 'join', look: { name: 'P' + i } }), msg: mods[i].mensagem, fechou: () => {}, erro: () => {} });
-    await esperar(5);
+    await esperar(40);
   }
-  await esperar(20);
+  await esperar(80);
   return { mods, salas, vistas, code };
 }
 
@@ -95,4 +95,13 @@ test('sala cheia recusa novos jogadores', async () => {
   await esperar(100);
   assert.ok(fechou, 'conexão extra é fechada');
   salas.forEach((s) => s.reset());
+});
+
+test('no lobby, quem muda o nome do time aparece com o nome novo para todos', async () => {
+  const { mods, vistas } = await montar(4, () => {}, 3); // 3 de 4 entraram: ainda no lobby
+  assert.equal(vistas[0].fase, 'lobby'); assert.deepEqual(vistas[0].nomes, ['P0', 'P1', 'P2']);
+  mods[2].atualizarNome('Os Craques'); mods[0].atualizarNome('Zai FC');
+  await esperar(100);
+  assert.deepEqual(vistas[0].nomes, ['Zai FC', 'P1', 'Os Craques']);
+  assert.deepEqual(vistas[1].nomes, ['Zai FC', 'P1', 'Os Craques'], 'os outros jogadores também veem');
 });

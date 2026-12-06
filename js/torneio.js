@@ -24,7 +24,8 @@ function orgMsg(m, c) {
     H.sala.para(c, { t: 'torneio', meu: c.__id, tcode: T.tcode, n: T.n });
     lobby();
     if (T.nomes.length === T.n) comecar();
-  } else if (m.t === 'res' && T.fase === 'jogo' && c.__id !== undefined) resultado(m.r, m.i, m.w);
+  } else if (m.t === 'look' && T.fase === 'lobby' && c.__id !== undefined) { T.nomes[c.__id] = clean(m.look).name; lobby(); }
+  else if (m.t === 'res' && T.fase === 'jogo' && c.__id !== undefined) resultado(m.r, m.i, m.w);
 }
 function lobby() { H.sala.send({ t: 'lobby', nomes: T.nomes, n: T.n }); H.mudou(T); }
 export function comecar() { // também vale com menos gente do que o previsto
@@ -72,5 +73,11 @@ export function verificar() {
     H.partida({ r: p.r, i: p.i, a: p.a, b: p.b, souHost: p.a === T.meu, adversario: T.nomes[p.a === T.meu ? p.b : p.a], cod: idPartida(p.r, p.i) });
     return;
   }
+}
+// Troca de nome no lobby do torneio (o time inteiro vai no começo de cada partida).
+export function atualizarNome(nome) {
+  if (!T || T.fase !== 'lobby') return;
+  const n = clean({ name: nome }).name;
+  if (T.org) { T.nomes[0] = n; lobby(); } else H.sala.send({ t: 'look', look: { name: n } });
 }
 export const sair = () => { T = null; };

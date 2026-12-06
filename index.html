@@ -25,7 +25,6 @@
         <button class="btn" type="submit">Entrar</button>
       </form>
     </div>
-    <div id="room" hidden><button id="roomCode" type="button" title="Copiar link de convite"></button><small>Toque no código para copiar o link de convite.</small></div>
     <label class="tela">Tela do jogo <select id="vista"><option value="v">Em pé</option><option value="auto">Automática</option><option value="h">Deitada</option></select></label>
     <p id="status" role="status"></p>
     <details class="rules">
@@ -45,7 +44,7 @@
     </details>
   </section>
 
-  <section class="tray" aria-label="Personalizar time">
+  <section class="tray" id="tray" aria-label="Personalizar time">
     <h2>Seu time</h2>
     <canvas id="big" width="340" height="340" aria-hidden="true"></canvas>
     <div class="fields">
@@ -65,6 +64,17 @@
   </section>
 </main>
 
+<main id="salaTela" hidden>
+  <section>
+    <h2>Sala</h2>
+    <p>Código <button id="sCodigo" type="button" title="Copiar link de convite"></button></p>
+    <ul id="sJogadores"></ul>
+    <p id="sInfo" class="hint"></p>
+    <div class="linha-s"><button class="btn main" id="sComecar" hidden disabled>Começar partida</button><button class="btn" id="sSair">Sair da sala</button></div>
+  </section>
+  <div id="sTray"></div>
+</main>
+
 <main id="torneio" hidden>
   <div class="tcab"><h2>Torneio</h2><button class="btn" id="tSair">Sair do torneio</button></div>
   <section id="tLobby">
@@ -72,6 +82,7 @@
     <ul id="tJogadores"></ul>
     <p id="tInfo" class="hint"></p>
     <button class="btn main" id="tComecar" hidden>Começar com os que entraram</button>
+    <div id="tTray"></div>
   </section>
   <section id="tChaves" hidden><div id="tRodadas"></div></section>
   <p id="tStatus" role="status"></p>
