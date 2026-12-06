@@ -4,7 +4,7 @@ import { PATS, PATN, DEF, RIVAL, clean, loadLook, saveLook, fixColors } from './
 import {
   novoJogo, simulate, canAct, canCobr, canGk, cobrar, podeJogar, reqShot, gkReady, setGk, applyFlick, hostCmd, snapshot, applySnap,
 } from './regras.js';
-import { drawButton, drawGK, draw, vista, aoCampo } from './desenho.js';
+import { drawButton, drawGK, draw, vista, aoCampo, paraVista } from './desenho.js';
 import { hostRoom, joinRoom, netReset, send } from './rede.js';
 
 const $ = (id) => document.getElementById(id);
@@ -93,7 +93,7 @@ $('exit').onclick = () => sair(); $('bBack').onclick = () => sair();
 /* ---------- partida ---------- */
 function iniciar(looks, mode, me) {
   G = novoJogo(looks, mode, me);
-  Object.assign(G, { z: 1, px: 0, py: 0, pts: new Map(), drag: null, gdrag: false, pan: null, pinch: null, tgt: null, gtgt: null, sent: 0, seen: 0 });
+  Object.assign(G, { z: 1, px: 0, py: 0, seguir: true, zmul: 1, cam0: true, SW: 1, SH: 1, ox: 0, oy: 0, s: 1, pts: new Map(), drag: null, gdrag: false, pan: null, pinch: null, tgt: null, gtgt: null, sent: 0, seen: 0 });
   for (let t = 0; t < 2; t++) {
     $('n' + t).textContent = looks[t].name;
     $('chip' + t).style.background = looks[t].c1; $('chip' + t).style.borderColor = looks[t].c2;
@@ -115,9 +115,8 @@ $('bReady').onclick = () => (G.mode === 'guest' ? send({ t: 'ready' }) : gkReady
 /* ---------- entrada ---------- */
 const cv = $('cv'), ctx = cv.getContext('2d');
 function world(e) { // pixels da tela -> campo, desfazendo zoom e giro
-  const r = cv.getBoundingClientRect();
-  const v = vista(G);
-  return aoCampo(G, ((e.clientX - r.left) / r.width * v.w - G.px) / G.z, ((e.clientY - r.top) / r.height * v.h - G.py) / G.z);
+  const [sx, sy] = emTela(e.clientX, e.clientY);
+  return aoCampo(G, (sx - G.ox - G.px) / G.z, (sy - G.oy - G.py) / G.z);
 }
 function moveGk(p) { if (G.mode === 'guest') send({ t: 'gk', x: p.x }); else setGk(G, 1 - G.turn, p.x); }
 cv.onpointerdown = (e) => {
@@ -134,17 +133,21 @@ cv.onpointerdown = (e) => {
   if (!canAct(G)) return;
   const b = G.bodies.find((b, i) => podeJogar(G, i) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16);
   if (b) { G.drag = { b, x: p.x, y: p.y }; cv.setPointerCapture(e.pointerId); }
-  else if (G.z > 1) { G.pan = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); }
+  else if (G.z > 1) { G.pan = [e.clientX, e.clientY, e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); }
 };
 cv.onpointermove = (e) => {
   if (!G) return;
   if (G.pts.has(e.pointerId)) G.pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (G.pts.size === 2) {
     const [a, b] = [...G.pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    G.seguir = false;
     if (G.pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, G.z * d / G.pinch);
     G.pinch = d; return;
   }
-  if (G.pan) { panBy(e.clientX - G.pan[0], e.clientY - G.pan[1]); G.pan = [e.clientX, e.clientY]; return; }
+  if (G.pan) {
+    if (Math.hypot(e.clientX - G.pan[2], e.clientY - G.pan[3]) > 8) G.seguir = false; // arrastar o fundo solta a câmera
+    panBy(e.clientX - G.pan[0], e.clientY - G.pan[1]); G.pan[0] = e.clientX; G.pan[1] = e.clientY; return;
+  }
   const p = world(e);
   if (G.gdrag && canGk(G)) moveGk(p); else if (G.drag) { G.drag.x = p.x; G.drag.y = p.y; }
 };
@@ -160,32 +163,57 @@ cv.onpointerup = cv.onpointercancel = (e) => {
   if (G.mode === 'guest') send({ t: 'f', id, vx, vy }); else applyFlick(G, id, vx, vy);
 };
 
-/* zoom: roda do mouse, pinça, botões; arrastar o fundo move a mesa */
-function clampPan() { const v = vista(G); G.px = Math.max(v.w * (1 - G.z), Math.min(0, G.px)); G.py = Math.max(v.h * (1 - G.z), Math.min(0, G.py)); }
-function zoomAt(cx, cy, z) { // cx, cy em pixels de tela
-  const r = cv.getBoundingClientRect(), v = vista(G), sx = (cx - r.left) / r.width * v.w, sy = (cy - r.top) / r.height * v.h;
-  z = Math.max(1, Math.min(4, z));
-  G.px = sx - (sx - G.px) * z / G.z; G.py = sy - (sy - G.py) * z / G.z; G.z = z; clampPan();
+/* câmera: segue a bola com a largura da mesa preenchendo a tela; zoom e arrastar o fundo soltam a câmera */
+function emTela(cx, cy) { const r = cv.getBoundingClientRect(); return [(cx - r.left) / r.width * G.SW, (cy - r.top) / r.height * G.SH]; }
+function clampPan() { // a mesa nunca deixa buraco na tela; menor que a tela, fica centrada
+  const v = vista(G), cl = (p, o, S, L) => (L * G.z >= S ? Math.max(S - o - L * G.z, Math.min(-o, p)) : (S - L * G.z) / 2 - o);
+  G.px = cl(G.px, G.ox, G.SW, v.w); G.py = cl(G.py, G.oy, G.SH, v.h);
 }
-function panBy(dx, dy) { const r = cv.getBoundingClientRect(), v = vista(G); G.px += dx / r.width * v.w; G.py += dy / r.height * v.h; clampPan(); }
-cv.addEventListener('wheel', (e) => { if (!G) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, G.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+function zoomAt(cx, cy, z) { // cx, cy em pixels de tela
+  const [sx, sy] = emTela(cx, cy);
+  z = Math.max(1, Math.min(4, z));
+  const qx = (sx - G.ox - G.px) / G.z, qy = (sy - G.oy - G.py) / G.z;
+  G.px = sx - G.ox - qx * z; G.py = sy - G.oy - qy * z; G.z = z; clampPan();
+}
+function panBy(dx, dy) { const r = cv.getBoundingClientRect(); G.px += dx / r.width * G.SW; G.py += dy / r.height * G.SH; clampPan(); }
+function zoomBy(f, cx, cy) {
+  if (G.seguir) G.zmul = Math.max(.5, Math.min(3, G.zmul * f)); else zoomAt(cx, cy, G.z * f);
+}
+cv.addEventListener('wheel', (e) => { if (!G) return; e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
 const centro = () => { const r = cv.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-$('zIn').onclick = () => zoomAt(...centro(), G.z * 1.4);
-$('zOut').onclick = () => zoomAt(...centro(), G.z / 1.4);
-$('zFit').onclick = () => { G.z = 1; G.px = G.py = 0; };
+$('zIn').onclick = () => zoomBy(1.3, ...centro());
+$('zOut').onclick = () => zoomBy(1 / 1.3, ...centro());
+$('zSeg').onclick = () => { G.seguir = true; G.zmul = 1; };
+$('zFit').onclick = () => { G.seguir = false; G.z = 1; G.px = G.py = 0; clampPan(); };
+function camera(dt) {
+  if (!G.seguir || G.drag || G.pan || G.pts.size) return;
+  const v = vista(G), zf = Math.min(4, Math.max(1, G.SW / v.w * G.zmul));
+  let tx = G.bodies[0].x, ty = G.bodies[0].y;
+  if (G.phase === 'gk') { tx = W / 2; ty = G.turn === 0 ? 0 : H; } // ao pedir chute, mostra o gol do defensor
+  const p = paraVista(G, tx, ty), k = G.cam0 ? 1 : 1 - Math.exp(-dt * 6);
+  G.z += (zf - G.z) * k;
+  G.px += (v.w / 2 - G.z * p.x - G.px) * k; G.py += (v.h / 2 - G.z * p.y - G.py) * k;
+  G.cam0 = false; clampPan();
+}
 
 function resize() {
   if (!G) return;
   const st = $('stage'), land = vistaPref === 'h' || (vistaPref === 'auto' && st.clientWidth > st.clientHeight);
   if (land !== !!G.land) { G.land = land; G.z = 1; G.px = G.py = 0; }
   const v = vista(G), s = Math.min(st.clientWidth / v.w, st.clientHeight / v.h), d = window.devicePixelRatio || 1;
-  // mesa limitada pela altura e com sobra nas laterais: placar à esquerda e botões à direita, fora da mesa
-  const sobra = (st.clientWidth - v.w * s) / 2;
-  $('game').classList.toggle('lados', v.h * s >= st.clientHeight - 2 && sobra >= 170);
-  $('game').style.setProperty('--m', sobra + 'px');
-  cv.style.width = v.w * s + 'px'; cv.style.height = v.h * s + 'px'; cv.width = Math.round(v.w * s * d); cv.height = Math.round(v.h * s * d);
+  G.s = s; G.SW = st.clientWidth / s; G.SH = st.clientHeight / s; G.ox = (G.SW - v.w) / 2; G.oy = (G.SH - v.h) / 2;
+  cv.style.width = st.clientWidth + 'px'; cv.style.height = st.clientHeight + 'px';
+  cv.width = Math.round(st.clientWidth * d); cv.height = Math.round(st.clientHeight * d);
+  G.cam0 = true; clampPan();
 }
 addEventListener('resize', resize);
+// vista inteira com sobra nas laterais: placar à esquerda e botões à direita, fora da mesa
+function layout() {
+  const v = vista(G), sobra = (G.SW - v.w * G.z) / 2 * G.s;
+  const lados = !G.seguir && G.z <= 1.01 && v.h * G.z * G.s >= G.SH * G.s - 2 && sobra >= 170;
+  const g = $('game'); if (g.classList.contains('lados') !== lados) g.classList.toggle('lados', lados);
+  g.style.setProperty('--m', sobra + 'px');
+}
 
 /* ---------- laço ---------- */
 function hud() {
@@ -219,7 +247,7 @@ function frame(t) {
     simulate(G, dt);
     if (G.mode === 'host' && t - G.sent > 33) { G.sent = t; send(snapshot(G)); }
   }
-  draw(ctx, G, cv); hud();
+  camera(dt); layout(); draw(ctx, G, cv); hud();
 }
 requestAnimationFrame(frame);
 

@@ -7,6 +7,11 @@ export function vista(G) {
   const land = !!G.land;
   return { w: land ? CH : CW, h: land ? CW : CH, a: (G.flip ? Math.PI : 0) + (land ? Math.PI / 2 : 0) };
 }
+// Campo -> vista (inverso de aoCampo).
+export function paraVista(G, x, y) {
+  const v = vista(G), dx = x + OX - CW / 2, dy = y + OY - CH / 2, c = Math.cos(v.a), s = Math.sin(v.a);
+  return { x: dx * c - dy * s + v.w / 2, y: dx * s + dy * c + v.h / 2 };
+}
 // Ponto da vista (já sem zoom e pan) -> coordenadas do campo.
 export function aoCampo(G, vx, vy) {
   const v = vista(G), dx = vx - v.w / 2, dy = vy - v.h / 2, c = Math.cos(v.a), s = Math.sin(v.a);
@@ -82,8 +87,9 @@ function pitch(c) {
 
 // Desenha a partida inteira, com zoom (G.z, G.px, G.py) e giro de 180° para o convidado.
 export function draw(ctx, G, cv) {
-  const v = vista(G), k = cv.width / v.w;
-  ctx.setTransform(k * G.z, 0, 0, k * G.z, k * G.px, k * G.py);
+  const v = vista(G), k = cv.width / G.SW; // a tela inteira é o canvas; G.SW é a largura dela em unidades da vista
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(k * G.z, 0, 0, k * G.z, k * (G.px + G.ox), k * (G.py + G.oy));
   ctx.translate(v.w / 2, v.h / 2); ctx.rotate(v.a); ctx.translate(-CW / 2, -CH / 2);
   pitch(ctx);
   const gsel = canGk(G);
