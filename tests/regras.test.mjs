@@ -4,7 +4,7 @@ import { W, H, FORMS, formation } from '../js/fisica.js';
 import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo, paraVista } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
-import { CIRC, gkPos, GKW, alcaGk } from '../js/fisica.js';
+import { CIRC, gkPos, GKW, zonaGk } from '../js/fisica.js';
 import { gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
 
 const novo = () => { const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0); G.saida = false; return G; }; // jogo sem a trava da saída de bola
@@ -231,7 +231,12 @@ test('goleiro: ângulo livre pela alça, normalizado e dentro da área', () => {
   gkAngulo(G, 1, 33 * Math.PI / 180); assert.ok(Math.abs(g.a - 33 * Math.PI / 180) < 1e-9);
   gkAngulo(G, 1, 120 * Math.PI / 180); assert.ok(Math.abs(g.a + 60 * Math.PI / 180) < 1e-9, '120° equivale a -60°');
   gkAngulo(G, 1, -Math.PI / 4); assert.ok(g.y >= 0 && g.y <= 60 && g.x >= 230 && g.x <= 470);
-  const h = alcaGk(g); assert.ok(Math.hypot(h.x - g.x, h.y - g.y) > GKW, 'a alça fica fora do bloco');
+  const z = (dx, dy) => zonaGk({ x: 0, y: 0, a: 0 }, dx, dy);
+  assert.equal(z(0, 0).modo, 'mov', 'meio arrasta'); assert.equal(z(GKW * .3, 0).modo, 'mov');
+  assert.deepEqual(z(GKW * .9, 2), { modo: 'rot', lado: 1 }, 'ponta direita gira');
+  assert.deepEqual(z(-GKW * .9, 0), { modo: 'rot', lado: -1 }, 'ponta esquerda gira');
+  assert.equal(z(0, 100), null, 'longe do goleiro');
+  assert.deepEqual(zonaGk({ x: 0, y: 0, a: Math.PI / 2 }, 0, GKW * .9), { modo: 'rot', lado: 1 }, 'goleiro de pé: a ponta é para baixo');
   const host = novoJogo(fixColors([clean(), RIVAL]), 'host', 0); host.saida = false; host.phase = 'gk'; host.turn = 0;
   hostCmd(host, { t: 'gka', a: Math.PI / 4 }); assert.ok(Math.abs(host.gk[1].a - Math.PI / 4) < 1e-9, 'convidado gira o goleiro dele');
   hostCmd(host, { t: 'gka', a: 'x' }); assert.ok(Math.abs(host.gk[1].a - Math.PI / 4) < 1e-9, 'ângulo inválido é ignorado');

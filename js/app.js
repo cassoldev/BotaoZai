@@ -1,5 +1,5 @@
 // Tela: início, partida, entrada (mouse e toque), zoom e laço de animação.
-import { W, H, VMAX, PULL, FORMS, formation, alcaGk } from './fisica.js';
+import { W, H, VMAX, PULL, FORMS, formation, zonaGk } from './fisica.js';
 import { PATS, PATN, DEF, RIVAL, clean, loadLook, saveLook, fixColors } from './times.js';
 import {
   novoJogo, simulate, canAct, canCobr, canGk, cobrar, podeJogar, reqShot, gkReady, setGk, gkRot, gkAngulo, applyFlick, hostCmd, snapshot, applySnap,
@@ -230,8 +230,6 @@ function world(e) { // pixels da tela -> campo, desfazendo zoom e giro
 function moveGk(p) { if (G.mode === 'guest') send({ t: 'gk', x: p.x, y: p.y }); else setGk(G, 1 - G.turn, p.x, p.y); }
 function anguloGk(a) { if (G.mode === 'guest') send({ t: 'gka', a }); else gkAngulo(G, 1 - G.turn, a); }
 function girarGk(d) { if (G.mode === 'guest') send({ t: 'gkr', d }); else gkRot(G, 1 - G.turn, d); }
-$('bRotL').onclick = () => girarGk(-1);
-$('bRotR').onclick = () => girarGk(1);
 cv.onpointerdown = (e) => {
   if (!G) return;
   G.pts.set(e.pointerId, [e.clientX, e.clientY]);
@@ -242,10 +240,10 @@ cv.onpointerdown = (e) => {
     if (i > 0) { if (G.mode === 'guest') send({ t: 'cobrar', id: i }); else cobrar(G, i); }
     return;
   }
-  if (canGk(G)) { // a alça gira o goleiro; em qualquer outro ponto ele vai até o dedo
-    const g = G.gk[1 - G.turn], h = alcaGk(g);
-    G.gdrag = Math.hypot(p.x - h.x, p.y - h.y) <= 26 ? 'rot' : 'mov';
-    if (G.gdrag === 'mov') moveGk(p);
+  if (canGk(G)) { // meio do goleiro: arrasta; pontas: gira; fora dele: leva o goleiro até o dedo
+    const g = G.gk[1 - G.turn], z = zonaGk(g, p.x, p.y);
+    G.gdrag = z && z.modo === 'rot' ? z : { modo: 'mov', dx: z ? g.x - p.x : 0, dy: z ? g.y - p.y : 0 };
+    if (!z) moveGk(p);
     cv.setPointerCapture(e.pointerId); return;
   }
   if (!canAct(G)) return;
@@ -268,7 +266,9 @@ cv.onpointermove = (e) => {
   }
   const p = world(e);
   if (G.gdrag && canGk(G)) {
-    if (G.gdrag === 'rot') { const g = G.gk[1 - G.turn]; anguloGk(Math.atan2(p.y - g.y, p.x - g.x)); } else moveGk(p);
+    const d = G.gdrag, g = G.gk[1 - G.turn];
+    if (d.modo === 'rot') anguloGk(Math.atan2(p.y - g.y, p.x - g.x) + (d.lado < 0 ? Math.PI : 0)); // a ponta pegada segue o dedo
+    else moveGk({ x: p.x + d.dx, y: p.y + d.dy });
   } else if (G.drag) { G.drag.x = p.x; G.drag.y = p.y; }
 };
 cv.onpointerup = cv.onpointercancel = (e) => {
@@ -344,9 +344,8 @@ function hud() {
   $('clock').textContent = G.ouro ? 'Gol de ouro' : mm + ':' + ss + ' · ' + G.half + 'º tempo';
   const nm = G.looks[G.turn].name, mine = G.mode !== 'local' && G.me === G.turn;
   $('turn').textContent = G.phase === 'cobr' ? (canCobr(G) ? 'Toque na peça que vai cobrar' : 'Aguardando a cobrança')
-    : G.phase === 'gk' ? (canGk(G) ? 'Arraste o goleiro e gire pela alça amarela' : 'Aguardando o goleiro')
+    : G.phase === 'gk' ? (canGk(G) ? 'Arraste o meio do goleiro; gire pelas pontas' : 'Aguardando o goleiro')
     : G.phase === 'aim' || G.phase === 'moving' ? (mine ? 'Sua vez' : 'Vez de ' + nm) + (G.kicker !== null ? ' · cobrança' : G.bloq !== null ? ' · outra peça deve tocar' : '') + (G.shot ? ' · chute' : '') : '';
-  $('bRotL').hidden = $('bRotR').hidden = !canGk(G);
   $('bShot').hidden = !(canAct(G) && !G.shot && !G.saida); $('bReady').hidden = !canGk(G); $('bNear').hidden = !canCobr(G);
   if (G.msg.n !== G.seen) { G.seen = G.msg.n; if (G.msg.text) toast(G.msg.text); }
   if (G.phase === 'end' && $('end').hidden) {

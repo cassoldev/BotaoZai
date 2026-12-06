@@ -9,9 +9,13 @@ export const GKW = 30, GKH = 10;
 export const VMAX = 2300, BOLA_MAX = 3200, PULL = 150, HALF = 180, DT = 1 / 240;
 export const FORMS = { '4-4-2': [4, 4, 2], '4-3-3': [4, 3, 3], '3-5-2': [3, 5, 2], '4-5-1': [4, 5, 1], '5-3-2': [5, 3, 2], '3-4-3': [3, 4, 3] };
 
-// A alça de girar o goleiro fica na ponta do bloco, a GK_ALCA px do centro, na direção dele.
-export const GK_ALCA = GKW + 26;
-export const alcaGk = (g) => ({ x: g.x + Math.cos(g.a) * GK_ALCA, y: g.y + Math.sin(g.a) * GK_ALCA });
+// Onde o dedo pegou no goleiro: o meio arrasta (mov), as pontas giram (rot, lado = ponta pegada); fora dele, nada.
+export function zonaGk(g, px, py) {
+  const c = Math.cos(g.a), s = Math.sin(g.a), dx = px - g.x, dy = py - g.y;
+  const lx = dx * c + dy * s, ly = -dx * s + dy * c; // no referencial do goleiro
+  if (Math.abs(ly) > GKH + 18 || Math.abs(lx) > GKW + 22) return null;
+  return Math.abs(lx) < GKW * 0.4 ? { modo: 'mov' } : { modo: 'rot', lado: Math.sign(lx) };
+}
 export const CIRC = 75, AREA_W = 240, AREA_D = 60;
 export const gkY0 = (t) => (t ? GKH + 4 : H - GKH - 4); // posição inicial: encostado na linha do gol
 // Limita o goleiro (centro x,y e ângulo a) à pequena área do seu gol.
