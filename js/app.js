@@ -2,7 +2,7 @@
 import { W, H, VMAX, PULL, FORMS, formation, zonaGk } from './fisica.js';
 import { PATS, PATN, DEF, RIVAL, clean, loadLook, saveLook, fixColors } from './times.js';
 import {
-  novoJogo, simulate, canAct, canCobr, canGk, cobrar, podeJogar, reqShot, gkReady, setGk, gkRot, gkAngulo, applyFlick, hostCmd, snapshot, applySnap,
+  novoJogo, simulate, canAct, canCobr, canGk, alvoCamera, cobrar, podeJogar, reqShot, gkReady, setGk, gkRot, gkAngulo, applyFlick, hostCmd, snapshot, applySnap,
 } from './regras.js';
 import { drawButton, drawGK, draw, vista, aoCampo, paraVista } from './desenho.js';
 import { novaRede } from './rede.js';
@@ -361,9 +361,8 @@ $('zFit').onclick = () => { G.seguir = false; G.z = 1; G.px = G.py = 0; clampPan
 function camera(dt) {
   if (!G.seguir || G.drag || G.pan || G.pts.size) return;
   const v = vista(G), zf = Math.min(4, Math.max(1, G.SW / v.w * G.zmul));
-  let tx = G.bodies[0].x, ty = G.bodies[0].y;
-  if (G.phase === 'gk') { tx = G.gk[1 - G.turn].x; ty = G.gk[1 - G.turn].y; } // ao pedir chute, mostra o gol do defensor
-  const p = paraVista(G, tx, ty), k = G.cam0 ? 1 : 1 - Math.exp(-dt * 6);
+  const alvo = alvoCamera(G);
+  const p = paraVista(G, alvo.x, alvo.y), k = G.cam0 ? 1 : 1 - Math.exp(-dt * 6);
   G.z += (zf - G.z) * k;
   G.px += (v.w / 2 - G.z * p.x - G.px) * k; G.py += (v.h / 2 - G.z * p.y - G.py) * k;
   G.cam0 = false; clampPan();
@@ -425,6 +424,8 @@ function frame(t) {
     simulate(G, dt);
     if (G.mode === 'host' && t - G.sent > 33) { G.sent = t; send(snapshot(G)); }
   }
+  if (G.phase === 'gk' && G.fase !== 'gk' && canGk(G)) { G.seguir = true; G.zmul = 1; } // adversário pediu chute: a câmera vai ao seu goleiro, mesmo que você a tivesse soltado
+  G.fase = G.phase;
   camera(dt); layout(); draw(ctx, G, cv); hud();
 }
 requestAnimationFrame(frame);

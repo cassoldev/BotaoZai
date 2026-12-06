@@ -5,7 +5,7 @@ import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo, paraVista } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
 import { CIRC, gkPos, GKW, zonaGk, gkColisao, contact } from '../js/fisica.js';
-import { gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
+import { alvoCamera, gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
 
 const novo = () => { const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0); G.saida = false; return G; }; // jogo sem a trava da saída de bola
 const rodar = (G) => { let n = 0; while (G.phase === 'moving' && n++ < 3000) simulate(G, 1 / 60); };
@@ -371,4 +371,13 @@ test('bola que só toca em peças suas mantém a posse', () => {
   const G = novo();
   jogada(G, [300, 500], [340, 500], 500, 0);
   assert.equal(G.turn, 0);
+});
+
+test('câmera: segue a bola; com chute pedido, vai ao goleiro de quem defende', () => {
+  const G = novo(); G.turn = 0;
+  assert.equal(alvoCamera(G), G.bodies[0]);
+  reqShot(G); assert.equal(G.phase, 'gk');
+  assert.equal(alvoCamera(G), G.gk[1], 'o time 0 pediu chute: o goleiro do time 1 defende');
+  G.phase = 'aim'; G.turn = 1; reqShot(G);
+  assert.equal(alvoCamera(G), G.gk[0], 'o time 1 pediu chute: o goleiro do time 0 defende');
 });

@@ -44,6 +44,8 @@ export function resetPositions(G, taker) {
   saida(G, taker);
 }
 
+// Ponto do campo que a câmera acompanha: a bola; com chute pedido, o goleiro de quem defende.
+export const alvoCamera = (G) => (G.phase === 'gk' ? G.gk[1 - G.turn] : G.bodies[0]);
 export const canAct = (G) => G && G.phase === 'aim' && (G.mode === 'local' || G.me === G.turn);
 export const canCobr = (G) => G && G.phase === 'cobr' && (G.mode === 'local' || G.me === G.turn);
 export const canGk = (G) => G && G.phase === 'gk' && (G.mode === 'local' || G.me === 1 - G.turn);
