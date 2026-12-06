@@ -2,7 +2,7 @@
 import { W, H, VMAX, PULL, FORMS, formation } from './fisica.js';
 import { PATS, PATN, DEF, RIVAL, clean, loadLook, saveLook, fixColors } from './times.js';
 import {
-  novoJogo, simulate, canAct, canCobr, canGk, cobrar, reqShot, gkReady, setGk, applyFlick, hostCmd, snapshot, applySnap,
+  novoJogo, simulate, canAct, canCobr, canGk, cobrar, podeJogar, reqShot, gkReady, setGk, applyFlick, hostCmd, snapshot, applySnap,
 } from './regras.js';
 import { drawButton, drawGK, draw, vista, aoCampo } from './desenho.js';
 import { hostRoom, joinRoom, netReset, send } from './rede.js';
@@ -132,7 +132,7 @@ cv.onpointerdown = (e) => {
   }
   if (canGk(G)) { G.gdrag = true; moveGk(p); cv.setPointerCapture(e.pointerId); return; }
   if (!canAct(G)) return;
-  const b = G.bodies.find((b, i) => b.t === G.turn && (G.lock === null || G.lock === i) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16);
+  const b = G.bodies.find((b, i) => podeJogar(G, i) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16);
   if (b) { G.drag = { b, x: p.x, y: p.y }; cv.setPointerCapture(e.pointerId); }
   else if (G.z > 1) { G.pan = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); }
 };
@@ -195,7 +195,7 @@ function hud() {
   const nm = G.looks[G.turn].name, mine = G.mode !== 'local' && G.me === G.turn;
   $('turn').textContent = G.phase === 'cobr' ? (canCobr(G) ? 'Toque na peça que vai cobrar' : 'Aguardando a cobrança')
     : G.phase === 'gk' ? (canGk(G) ? 'Arraste para posicionar o goleiro' : 'Aguardando o goleiro')
-    : G.phase === 'aim' || G.phase === 'moving' ? (mine ? 'Sua vez' : 'Vez de ' + nm) + ' · toque ' + (G.touches + 1) + ' de 3' + (G.shot ? ' · chute' : '') : '';
+    : G.phase === 'aim' || G.phase === 'moving' ? (mine ? 'Sua vez' : 'Vez de ' + nm) + (G.kicker !== null ? ' · cobrança' : G.bloq !== null ? ' · outra peça deve tocar' : '') + (G.shot ? ' · chute' : '') : '';
   $('bShot').hidden = !(canAct(G) && !G.shot); $('bReady').hidden = !canGk(G); $('bNear').hidden = !canCobr(G);
   if (G.msg.n !== G.seen) { G.seen = G.msg.n; if (G.msg.text) toast(G.msg.text); }
   if (G.phase === 'end' && $('end').hidden) {

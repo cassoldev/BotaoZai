@@ -5,7 +5,7 @@ export const TW = W + 2 * R, TH = H + 2 * R, CW = TW + 2 * FR, CH = TH + 2 * FR,
 export const GX0 = W / 2 - 100, GX1 = W / 2 + 100, POST = 6, MG = 40;
 // Goleiro retangular: 6 x 2 cm, as medidas máximas da face retangular na regra baiana (meio lado em px)
 export const GKW = 15, GKH = 5;
-export const VMAX = 1500, PULL = 150, HALF = 180, DT = 1 / 240;
+export const VMAX = 2300, BOLA_MAX = 3200, PULL = 150, HALF = 180, DT = 1 / 240;
 export const FORMS = { '4-4-2': [4, 4, 2], '4-3-3': [4, 3, 3], '3-5-2': [3, 5, 2], '4-5-1': [4, 5, 1], '5-3-2': [5, 3, 2], '3-4-3': [3, 4, 3] };
 
 export const gkY = (t) => (t ? 4 - GKH : H + GKH - 4); // a frente do goleiro fica 4 px dentro do campo
@@ -84,7 +84,8 @@ export function physics(G, dt) {
       contact(G, a, b);
     }
   }
-  const bl = B[0];
+  const bl = B[0], sb = Math.hypot(bl.vx, bl.vy);
+  if (sb > BOLA_MAX) { bl.vx *= BOLA_MAX / sb; bl.vy *= BOLA_MAX / sb; } // evita a bola atravessar o goleiro fino
   if (bl.y < -bl.r || bl.y > H + bl.r) {
     if (bl.x > GX0 && bl.x < GX1) G.out = { goal: bl.y < 0 ? 0 : 1 };
     else G.out = { end: bl.y < 0 ? 1 : 0 };

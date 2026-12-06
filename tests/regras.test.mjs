@@ -4,7 +4,7 @@ import { W, H, FORMS, formation } from '../js/fisica.js';
 import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
-import { cobrar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
+import { cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
 
 const novo = () => novoJogo(fixColors([clean(), RIVAL]), 'local', 0);
 const rodar = (G) => { let n = 0; while (G.phase === 'moving' && n++ < 3000) simulate(G, 1 / 60); };
@@ -32,16 +32,25 @@ test('clean recusa dados inválidos vindos da rede', () => {
   assert.equal(l.form, DEF.form);
 });
 
-test('tocar na bola mantém a vez e trava o botão; até 3 toques', () => {
+test('tocar na bola mantém a posse e conta o toque da peça; outra peça pode continuar', () => {
   const G = novo();
   jogada(G, [350, 560], [350, 500], 0, -1500);
-  assert.equal(G.turn, 0); assert.equal(G.touches, 1); assert.equal(G.lock, 9);
+  assert.equal(G.turn, 0); assert.equal(G.cnt[9], 1);
+  assert.ok(podeJogar(G, 9) && podeJogar(G, 3), 'a mesma peça e outras seguem livres');
+});
+
+test('cada peça dá no máximo 3 toques na posse; as outras seguem livres', () => {
+  const G = novo();
+  G.cnt = { 9: 3 };
+  assert.ok(!podeJogar(G, 9)); assert.ok(podeJogar(G, 10)); assert.ok(!podeJogar(G, 15), 'peça do adversário');
+  hostCmd(Object.assign(G, { mode: 'host', turn: 1 }), { t: 'f', id: 12, vx: 0, vy: 900 });
+  assert.equal(G.phase, 'moving');
 });
 
 test('não tocar na bola passa a vez', () => {
   const G = novo();
   applyFlick(G, 9, -300, 0); rodar(G);
-  assert.equal(G.turn, 1); assert.equal(G.lock, null);
+  assert.equal(G.turn, 1); assert.deepEqual(G.cnt, {});
 });
 
 test('bater no botão adversário antes da bola é falta', () => {
@@ -99,7 +108,7 @@ test('o convidado só joga com o time 1 e na vez dele', () => {
   assert.equal(G.phase, 'aim');
   hostCmd(G, { t: 'f', id: 12, vx: 0, vy: 99999 }); // velocidade limitada
   assert.equal(G.phase, 'moving');
-  assert.ok(Math.hypot(G.bodies[12].vx, G.bodies[12].vy) <= 1500.001);
+  assert.ok(Math.hypot(G.bodies[12].vx, G.bodies[12].vy) <= 2300.001);
 });
 
 test('o tempo acaba: intervalo e fim de jogo', () => {
@@ -136,17 +145,30 @@ test('lateral e escanteio: quem cobra escolhe a peça, que vai para trás da bol
   const bl = G.bodies[0], peca = 15;
   cobrar(G, 3); assert.equal(G.phase, 'cobr', 'peça do time errado é ignorada');
   cobrar(G, peca);
-  assert.equal(G.phase, 'aim'); assert.equal(G.lock, peca);
+  assert.equal(G.phase, 'aim'); assert.equal(G.kicker, peca);
+  assert.ok(!podeJogar(G, 16), 'só a peça escolhida cobra');
   const b = G.bodies[peca];
   assert.ok(b.x < bl.x, 'atrás da bola, do lado de fora'); // bola na lateral esquerda: a peça fica fora da linha
   assert.ok(Math.hypot(b.x - bl.x, b.y - bl.y) < b.r + bl.r + 6);
+  G.bodies[9].y = 300; // tira do caminho a peça que tocou antes
   applyFlick(G, peca, (bl.x - b.x) * 20, (bl.y - b.y) * 20); rodar(G);
   assert.ok(G.bodies[0].x > 40, 'a bola entrou no campo');
+  assert.equal(G.turn, 1, 'a posse continua com o time que cobrou');
+  assert.ok(!podeJogar(G, peca), 'quem cobrou não toca de novo');
+  assert.ok(podeJogar(G, 16), 'outra peça deve tocar');
 });
 test('cobrar sem escolher usa a peça mais próxima da bola', () => {
   const G = novo();
   jogada(G, [100, 100], [100, 50], 0, -1500); // tiro de meta do time 1
   assert.equal(G.phase, 'cobr');
   cobrar(G);
-  assert.equal(G.phase, 'aim'); assert.ok(G.bodies[G.lock].t === 1);
+  assert.equal(G.phase, 'aim'); assert.ok(G.bodies[G.kicker].t === 1);
+});
+
+test('chute na força máxima não atravessa o goleiro', () => {
+  const G = novo();
+  Object.assign(G.bodies[9], { x: 350, y: 300 }); Object.assign(G.bodies[0], { x: 350, y: 240 });
+  reqShot(G); setGk(G, 1, W / 2); gkReady(G);
+  applyFlick(G, 9, 0, -2300); rodar(G);
+  assert.deepEqual(G.score, [0, 0]);
 });

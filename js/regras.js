@@ -4,14 +4,20 @@ import { W, H, HALF, DT, VMAX, formation, physics, gkClamp } from './fisica.js';
 export function novoJogo(looks, mode, me) {
   const G = {
     mode, me, flip: mode === 'guest', looks, bodies: formation(looks), gk: [{ x: W / 2 }, { x: W / 2 }],
-    turn: 0, touches: 0, lock: null, shot: false, score: [0, 0], time: HALF, half: 1, phase: 'aim',
+    turn: 0, cnt: {}, bloq: null, kicker: null, shot: false, score: [0, 0], time: HALF, half: 1, phase: 'aim',
     mv: null, out: null, acc: 0, timer: 0, after: null, timeUp: false, msg: { text: '', n: 0 },
   };
   say(G, 'Bola rolando!');
   return G;
 }
 export const say = (G, text) => { G.msg = { text, n: G.msg.n + 1 }; };
-export function switchTurn(G, t) { G.turn = t; G.touches = 0; G.lock = null; }
+export function switchTurn(G, t) { G.turn = t; G.cnt = {}; G.bloq = null; G.kicker = null; }
+// Peça que pode ser jogada agora: do time da vez, com menos de 3 toques na posse,
+// fora a que acabou de cobrar (a bola tem de passar por outra peça) e, na cobrança, só a escolhida.
+export const podeJogar = (G, id) => {
+  const b = G.bodies[id];
+  return !!b && id > 0 && b.t === G.turn && (G.kicker !== null ? id === G.kicker : (G.cnt[id] || 0) < 3 && id !== G.bloq);
+};
 export function resetPositions(G) {
   const F = formation(G.looks);
   G.bodies.forEach((b, i) => Object.assign(b, F[i]));
@@ -29,15 +35,15 @@ export function gkReady(G) { if (G.phase === 'gk') { G.phase = 'aim'; G.shot = t
 
 export function applyFlick(G, id, vx, vy) {
   const b = G.bodies[id]; b.vx = vx; b.vy = vy;
-  if (G.lock === null) G.lock = id;
-  G.mv = { team: b.t, ballTouched: false, last: -1, foul: false, t: 0 };
+  if (G.kicker === id) { G.bloq = id; G.kicker = null; } else if (id !== G.bloq) G.bloq = null;
+  G.mv = { team: b.t, id, ballTouched: false, last: -1, foul: false, t: 0 };
   G.phase = 'moving'; G.acc = 0;
 }
 // Comandos do convidado (time 1); o anfitrião valida tudo.
 export function hostCmd(G, m) {
   if (m.t === 'f') {
     const b = G.bodies[m.id];
-    if (!b || G.phase !== 'aim' || G.turn !== 1 || b.t !== 1 || (G.lock !== null && G.lock !== m.id)) return;
+    if (G.phase !== 'aim' || G.turn !== 1 || !podeJogar(G, m.id)) return;
     let vx = +m.vx || 0, vy = +m.vy || 0; const s = Math.hypot(vx, vy);
     if (s > VMAX) { vx *= VMAX / s; vy *= VMAX / s; }
     applyFlick(G, m.id, vx, vy);
@@ -88,13 +94,16 @@ export function cobrar(G, id) {
     const dx = o.x - b.x, dy = o.y - b.y, dd = Math.hypot(dx, dy), need = o.r + b.r + 2;
     if (dd < need) { const u = dd ? [dx / dd, dy / dd] : [0, 1]; o.x += u[0] * (need - dd); o.y += u[1] * (need - dd); }
   }
-  G.phase = 'aim'; G.lock = id;
+  G.phase = 'aim'; G.kicker = id; // a peça escolhida é a que cobra
 }
 function resolveMove(G) {
   const m = G.mv, shot = G.shot; G.mv = null; G.shot = false; G.phase = 'aim';
   if (m.foul) { say(G, 'Falta do ' + G.looks[m.team].name + '!'); switchTurn(G, 1 - m.team); }
   else if (shot) switchTurn(G, 1 - m.team); // o chute encerra a jogada
-  else if (!(m.last === m.team && ++G.touches < 3)) switchTurn(G, 1 - m.team);
+  else if (m.last === m.team) { // a posse continua, com qualquer peça que ainda possa jogar
+    G.cnt[m.id] = (G.cnt[m.id] || 0) + 1;
+    if (!G.bodies.some((b, i) => podeJogar(G, i))) switchTurn(G, 1 - m.team);
+  } else switchTurn(G, 1 - m.team);
   if (G.timeUp) endHalf(G);
 }
 function endHalf(G) {
@@ -129,11 +138,11 @@ export function simulate(G, dt) {
 /* rede: o anfitrião manda fotos do estado; o convidado só as aplica */
 export const snapshot = (G) => ({
   t: 's', b: G.bodies.map((b) => [Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10]),
-  gk: [G.gk[0].x, G.gk[1].x], sh: G.shot, lk: G.lock, turn: G.turn, tc: G.touches, sc: G.score,
+  gk: [G.gk[0].x, G.gk[1].x], sh: G.shot, ct: G.cnt, bq: G.bloq, kk: G.kicker, turn: G.turn, sc: G.score,
   tm: Math.round(G.time * 10) / 10, h: G.half, p: G.phase, m: G.msg,
 });
 export function applySnap(G, m) {
-  G.tgt = m.b; G.gtgt = m.gk; G.shot = m.sh; G.lock = m.lk; G.turn = m.turn; G.touches = m.tc;
+  G.tgt = m.b; G.gtgt = m.gk; G.shot = m.sh; G.cnt = m.ct; G.bloq = m.bq; G.kicker = m.kk; G.turn = m.turn;
   G.score = m.sc; G.time = m.tm; G.half = m.h; G.phase = m.p; G.msg = m.m;
   if (!G.got) { G.got = 1; G.bodies.forEach((b, i) => { b.x = m.b[i][0]; b.y = m.b[i][1]; }); G.gk[0].x = m.gk[0]; G.gk[1].x = m.gk[1]; }
 }
