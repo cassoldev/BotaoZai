@@ -57,6 +57,28 @@ fieldset{border:0;margin:0;padding:0}
 #fprev{width:130px;height:auto;aspect-ratio:3/4;border-radius:8px;background:#2f6f45}
 .hint{margin:0;font-size:.9rem;color:var(--suave)}
 
+/* torneio */
+.torn{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.torn label{color:var(--suave);font-weight:600;font-size:.9rem;display:flex;align-items:center;gap:8px}
+#torneio{max-width:1100px;margin:0 auto;padding:24px 20px;min-height:100%}
+.tcab{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+#torneio h2{font:400 1.8rem/1 var(--display);margin:0}
+#tCodigo{font:400 2rem/1 var(--display);letter-spacing:.14em;padding:10px 16px;margin-left:10px;background:var(--painel);border:2px dashed var(--ouro);color:var(--ouro);border-radius:10px;cursor:pointer}
+#tJogadores{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#tJogadores li{background:var(--painel);padding:8px 14px;border-radius:999px;font-weight:700}
+#tRodadas{display:flex;gap:28px;overflow-x:auto;padding:4px 0 14px}
+.rodada{display:flex;flex-direction:column;gap:10px;min-width:190px}
+.jogos{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:14px}
+.rodada h3{font:400 1rem/1 var(--display);color:var(--suave);margin:0}
+.partida{background:var(--painel);border-radius:10px;overflow:hidden;border:2px solid transparent}
+.partida.minha{border-color:var(--ouro)}
+.partida div{padding:8px 12px;font-weight:600}
+.partida div+div{border-top:1px solid var(--linha)}
+.partida .v{color:var(--ouro)}
+.partida .x{color:var(--suave);font-weight:400}
+#tStatus{margin:12px 0 0;font-weight:600}
+#tStatus.campeao{font:400 clamp(1.6rem,4vw,2.4rem)/1.1 var(--display);color:var(--ouro)}
+
 /* jogo: a mesa ocupa a tela toda; placar e controles flutuam por cima */
 #game{position:fixed;inset:0}
 #stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}

@@ -1,1 +1,1 @@
-{"type":"module","scripts":{"test":"node --test tests/regras.test.mjs"}}
+{"type":"module","scripts":{"test":"node --test tests/regras.test.mjs tests/chaves.test.mjs tests/torneio.test.mjs"}}

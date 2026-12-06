@@ -210,3 +210,18 @@ test('goleiro: fica dentro da pequena área, inclina e rebate pela face inclinad
   assert.ok(Math.abs(G.bodies[0].x - 350) > 5 && G.bodies[0].y > 0, 'desviou e não entrou');
   assert.deepEqual(G.score, [0, 0]);
 });
+
+test('torneio: empate no fim vai para o gol de ouro e o primeiro gol acaba o jogo', () => {
+  const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0, true);
+  G.saida = false; G.half = 2; G.time = 0.05; simulate(G, 0.1);
+  assert.ok(G.ouro); assert.equal(G.phase, 'aim'); assert.match(G.msg.text, /Gol de ouro/);
+  simulate(G, 5); assert.equal(G.phase, 'aim', 'o tempo não volta a acabar na prorrogação');
+  G.gk[1].x = 290; reqShot(G); setGk(G, 1, 290); gkReady(G);
+  Object.assign(G.bodies[9], { x: 350, y: 250 }); Object.assign(G.bodies[0], { x: 350, y: 200 });
+  applyFlick(G, 9, 0, -1500); rodar(G);
+  assert.deepEqual(G.score, [1, 0]); assert.equal(G.phase, 'end');
+});
+test('partida avulsa empatada continua terminando em empate', () => {
+  const G = novo(); G.half = 2; G.time = 0.05; simulate(G, 0.1);
+  assert.equal(G.phase, 'end'); assert.ok(!G.ouro);
+});

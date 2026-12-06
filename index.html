@@ -19,6 +19,7 @@
     <div class="actions">
       <button class="btn main" id="bLocal">Jogar no mesmo aparelho</button>
       <button class="btn" id="bHost">Criar sala online</button>
+      <div class="torn"><button class="btn" id="bTorneio">Criar torneio</button><label>com <select id="tN" aria-label="Número de jogadores"></select> jogadores</label></div>
       <form id="joinF">
         <input id="code" maxlength="5" placeholder="Código da sala" autocomplete="off" aria-label="Código da sala">
         <button class="btn" type="submit">Entrar</button>
@@ -62,6 +63,18 @@
     <canvas id="row" width="1000" height="200" aria-hidden="true"></canvas>
     <p class="hint">Salvo automaticamente neste navegador.</p>
   </section>
+</main>
+
+<main id="torneio" hidden>
+  <div class="tcab"><h2>Torneio</h2><button class="btn" id="tSair">Sair do torneio</button></div>
+  <section id="tLobby">
+    <p>Código para entrar <button id="tCodigo" type="button" title="Copiar link de convite"></button></p>
+    <ul id="tJogadores"></ul>
+    <p id="tInfo" class="hint"></p>
+    <button class="btn main" id="tComecar" hidden>Começar com os que entraram</button>
+  </section>
+  <section id="tChaves" hidden><div id="tRodadas"></div></section>
+  <p id="tStatus" role="status"></p>
 </main>
 
 <div id="game" hidden>
