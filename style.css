@@ -101,6 +101,7 @@ fieldset{border:0;margin:0;padding:0}
 .score{font:400 2rem/1 var(--display);color:var(--ouro)}
 #mid{text-align:center;line-height:1.2;min-width:9ch}
 #clock{font:400 1.2rem/1 var(--display)}
+#turn.urgente{color:var(--ouro)}
 #turn{font-size:.85rem;font-weight:600;color:var(--suave);white-space:nowrap}
 #zoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px}
 #zoom .btn,#exit{background:rgba(12,12,13,.85);border:2px solid var(--linha);text-align:center;padding:8px 12px;min-width:48px}

@@ -333,3 +333,27 @@ test('cobrar com a peça em cima do goleiro (falta na pequena área) também tir
   cobrar(G, 12); // a peça fica atrás da bola, dentro da área, em cima do goleiro do time 1
   assert.ok(G.gk[1].fora, 'goleiro sobreposto sai da mesa');
 });
+
+test('tempo da jogada: estourou 20 s, a vez é revertida ao adversário', () => {
+  const G = novo();
+  simulate(G, 0.01); assert.equal(G.turn, 0);
+  simulate(G, 19); assert.equal(G.turn, 0, 'ainda dentro do tempo');
+  simulate(G, 1.5); assert.equal(G.turn, 1); assert.match(G.msg.text, /Reversão/);
+  assert.ok(G.jog > 19, 'o relógio da jogada recomeça para o adversário');
+  simulate(G, 21); assert.equal(G.turn, 0, 'o adversário também perde a vez se demorar');
+});
+test('o relógio da jogada não anda com a bola rolando, e recomeça quando a posse continua', () => {
+  const G = novo();
+  simulate(G, 15);
+  jogada(G, [300, 500], [340, 500], 500, 0); // a tacada toca na bola: posse continua
+  assert.equal(G.turn, 0); simulate(G, 0.01);
+  assert.ok(G.jog > 19, 'relógio cheio de novo');
+});
+test('tempo estourado no goleiro e na cobrança resolve sozinho', () => {
+  const G = novo();
+  G.phase = 'gk'; simulate(G, 0.01); simulate(G, 31);
+  assert.equal(G.phase, 'aim'); assert.ok(G.shot, 'goleiro ficou onde estava e o chute foi liberado');
+  const H2 = novo(); jogada(H2, [100, 100], [100, 50], 0, -1500);
+  assert.equal(H2.phase, 'cobr'); simulate(H2, 0.01); simulate(H2, 31);
+  assert.equal(H2.phase, 'aim'); assert.ok(H2.kicker !== null, 'peça mais próxima foi escolhida');
+});

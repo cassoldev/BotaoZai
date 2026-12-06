@@ -1,10 +1,10 @@
 // Regras do jogo (três toques) e estado da partida. Sem DOM.
-import { W, H, HALF, DT, VMAX, CIRC, GKW, GKH, formation, physics, gkPos, gkY0, gkColisao } from './fisica.js';
+import { W, H, HALF, DT, TEMPO_JOGADA, VMAX, CIRC, GKW, GKH, formation, physics, gkPos, gkY0, gkColisao } from './fisica.js';
 
 export function novoJogo(looks, mode, me, mata = false) { // mata: sem empate (torneio), decide no gol de ouro
   const G = {
     mode, me, flip: mode === 'guest', looks, bodies: formation(looks), gk: [{ x: W / 2, y: gkY0(0), a: 0 }, { x: W / 2, y: gkY0(1), a: 0 }], saida: false,
-    mata, ouro: false, turn: 0, cnt: {}, bloq: null, kicker: null, shot: false, score: [0, 0], time: HALF, half: 1, phase: 'aim',
+    mata, ouro: false, jog: TEMPO_JOGADA, fp: null, turn: 0, cnt: {}, bloq: null, kicker: null, shot: false, score: [0, 0], time: HALF, half: 1, phase: 'aim',
     mv: null, out: null, acc: 0, timer: 0, after: null, timeUp: false, msg: { text: '', n: 0 },
   };
   saida(G, 0);
@@ -177,7 +177,22 @@ function endHalf(G) {
 }
 
 // Avança a partida dt segundos (só local e anfitrião).
+// Segundos que cada fase espera pelo jogador: na vez, 20 s; para escolher a peça da cobrança ou posicionar o goleiro, 30 s.
+const limiteDaFase = (p) => (p === 'aim' ? TEMPO_JOGADA : p === 'cobr' || p === 'gk' ? TEMPO_JOGADA + 10 : 0);
+// Tempo estourado: na jogada a vez é revertida ao adversário (reversão); cobrança e goleiro se resolvem sozinhos.
+function estourou(G) {
+  if (G.phase === 'gk') { say(G, 'Tempo esgotado: goleiro fica onde está'); gkReady(G); }
+  else if (G.phase === 'cobr') { say(G, 'Tempo esgotado: cobra a peça mais próxima'); cobrar(G); }
+  else {
+    G.drag = null; G.shot = false;
+    say(G, 'Tempo esgotado! Reversão: vez do ' + G.looks[1 - G.turn].name);
+    switchTurn(G, 1 - G.turn);
+  }
+  G.jog = limiteDaFase(G.phase);
+}
 export function simulate(G, dt) {
+  if (G.fp !== G.phase) { G.fp = G.phase; G.jog = limiteDaFase(G.phase); } // fase nova: o relógio da jogada recomeça
+  if (limiteDaFase(G.phase) && (G.jog -= dt) <= 0) estourou(G);
   if (G.phase === 'aim' || G.phase === 'moving') {
     G.time = Math.max(0, G.time - dt);
     if (G.time === 0 && !G.ouro) G.timeUp = true;
@@ -203,11 +218,11 @@ export function simulate(G, dt) {
 /* rede: o anfitrião manda fotos do estado; o convidado só as aplica */
 export const snapshot = (G) => ({
   t: 's', b: G.bodies.map((b) => [Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10]),
-  gk: G.gk.map((g) => [g.x, g.y, g.a, g.fora ? 1 : 0]), sd: G.saida, o: G.ouro, sh: G.shot, ct: G.cnt, bq: G.bloq, kk: G.kicker, turn: G.turn, sc: G.score,
+  gk: G.gk.map((g) => [g.x, g.y, g.a, g.fora ? 1 : 0]), sd: G.saida, o: G.ouro, jg: Math.round(G.jog * 10) / 10, sh: G.shot, ct: G.cnt, bq: G.bloq, kk: G.kicker, turn: G.turn, sc: G.score,
   tm: Math.round(G.time * 10) / 10, h: G.half, p: G.phase, m: G.msg,
 });
 export function applySnap(G, m) {
-  G.tgt = m.b; G.gtgt = m.gk; G.saida = m.sd; G.ouro = m.o; G.shot = m.sh; G.cnt = m.ct; G.bloq = m.bq; G.kicker = m.kk; G.turn = m.turn;
+  G.tgt = m.b; G.gtgt = m.gk; G.saida = m.sd; G.ouro = m.o; G.jog = m.jg; G.shot = m.sh; G.cnt = m.ct; G.bloq = m.bq; G.kicker = m.kk; G.turn = m.turn;
   G.score = m.sc; G.time = m.tm; G.half = m.h; G.phase = m.p; G.msg = m.m;
   if (!G.got) { G.got = 1; G.bodies.forEach((b, i) => { b.x = m.b[i][0]; b.y = m.b[i][1]; }); m.gk.forEach((g, i) => { G.gk[i] = { x: g[0], y: g[1], a: g[2], fora: !!g[3] }; }); }
 }

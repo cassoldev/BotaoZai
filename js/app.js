@@ -387,7 +387,8 @@ function hud() {
   const nm = G.looks[G.turn].name, mine = G.mode !== 'local' && G.me === G.turn;
   $('turn').textContent = G.phase === 'cobr' ? (canCobr(G) ? 'Toque na peça que vai cobrar' : 'Aguardando a cobrança')
     : G.phase === 'gk' ? (canGk(G) ? 'Arraste o meio do goleiro; gire pelas pontas' : 'Aguardando o goleiro')
-    : G.phase === 'aim' || G.phase === 'moving' ? (mine ? 'Sua vez' : 'Vez de ' + nm) + (G.kicker !== null ? ' · cobrança' : G.bloq !== null ? ' · outra peça deve tocar' : '') + (G.shot ? ' · chute' : '') : '';
+    : G.phase === 'aim' || G.phase === 'moving' ? (mine ? 'Sua vez' : 'Vez de ' + nm) + (G.phase === 'aim' ? ' · ' + Math.max(0, Math.ceil(G.jog)) + ' s' : '') + (G.kicker !== null ? ' · cobrança' : G.bloq !== null ? ' · outra peça deve tocar' : '') + (G.shot ? ' · chute' : '') : '';
+  $('turn').classList.toggle('urgente', G.phase === 'aim' && G.jog <= 5); // últimos 5 s em amarelo
   $('bShot').hidden = !(canAct(G) && !G.shot && !G.saida); $('bReady').hidden = !canGk(G); $('bNear').hidden = !canCobr(G);
   if (G.msg.n !== G.seen) { G.seen = G.msg.n; if (G.msg.text) toast(G.msg.text); }
   if (G.phase === 'end' && $('end').hidden) {
