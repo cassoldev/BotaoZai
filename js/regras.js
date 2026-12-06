@@ -1,5 +1,5 @@
 // Regras do jogo (três toques) e estado da partida. Sem DOM.
-import { W, H, HALF, DT, VMAX, CIRC, formation, physics, gkPos, gkY0 } from './fisica.js';
+import { W, H, HALF, DT, VMAX, CIRC, GKW, GKH, formation, physics, gkPos, gkY0, gkColisao } from './fisica.js';
 
 export function novoJogo(looks, mode, me, mata = false) { // mata: sem empate (torneio), decide no gol de ouro
   const G = {
@@ -90,7 +90,16 @@ export function hostCmd(G, m) {
   else if (m.t === 'ready' && G.phase === 'gk' && G.turn === 0) gkReady(G);
 }
 
+// Goleiros tirados da mesa na cobrança voltam, e quem estiver em cima deles é empurrado para fora.
+function devolverGks(G) {
+  for (let t = 0; t < 2; t++) {
+    const g = G.gk[t]; if (!g.fora) continue;
+    g.fora = false;
+    for (const b of G.bodies) gkColisao(g, b, t);
+  }
+}
 function goal(G, t) {
+  devolverGks(G);
   G.out = null; G.score[t]++; G.phase = 'goal'; G.mv = null; G.shot = false;
   G.bodies.forEach((b) => { b.vx = b.vy = 0; });
   say(G, 'Gol do ' + G.looks[t].name + '!');
@@ -99,6 +108,7 @@ function goal(G, t) {
   G.after = () => { resetPositions(G, 1 - t); switchTurn(G, 1 - t); G.phase = 'aim'; if (G.timeUp) endHalf(G); };
 }
 function handleOut(G) { // bola fora: lateral, escanteio ou tiro de meta
+  devolverGks(G);
   const o = G.out, m = G.mv, bl = G.bodies[0], lt = m.last >= 0 ? m.last : m.team;
   G.out = null; G.mv = null; G.shot = false;
   G.bodies.forEach((b) => { b.vx = b.vy = 0; });
@@ -106,7 +116,7 @@ function handleOut(G) { // bola fora: lateral, escanteio ou tiro de meta
   const pre = o.anulado ? 'Sem chute pedido, o gol não vale. ' : '';
   if (o.side) { say(G, pre + 'Lateral do ' + G.looks[taker].name); bl.x = bl.x < 0 ? 14 : W - 14; bl.y = Math.max(40, Math.min(H - 40, bl.y)); }
   else if (lt === o.end) { say(G, pre + 'Escanteio do ' + G.looks[taker].name); bl.x = bl.x < W / 2 ? 14 : W - 14; bl.y = o.end ? 14 : H - 14; }
-  else { taker = o.end; say(G, pre + 'Tiro de meta do ' + G.looks[taker].name); bl.x = W / 2; bl.y = o.end ? 70 : H - 70; }
+  else { taker = o.end; G.gk[taker].fora = true; /* sai da frente de quem cobra */ say(G, pre + 'Tiro de meta do ' + G.looks[taker].name); bl.x = W / 2; bl.y = o.end ? 70 : H - 70; }
   for (const b of G.bodies) { // afasta botões que ficaram em cima da bola
     if (b === bl) continue;
     const dx = b.x - bl.x, dy = b.y - bl.y, d = Math.hypot(dx, dy), need = b.r + bl.r + 6;
@@ -133,9 +143,15 @@ export function cobrar(G, id) {
     const dx = o.x - b.x, dy = o.y - b.y, dd = Math.hypot(dx, dy), need = o.r + b.r + 2;
     if (dd < need) { const u = dd ? [dx / dd, dy / dd] : [0, 1]; o.x += u[0] * (need - dd); o.y += u[1] * (need - dd); }
   }
+  for (let t = 0; t < 2; t++) { // goleiro que ficou embaixo da peça posta sai da mesa até o fim da cobrança
+    const g = G.gk[t]; if (g.fora) continue;
+    const lx = (b.x - g.x) * Math.cos(g.a) + (b.y - g.y) * Math.sin(g.a), ly = -(b.x - g.x) * Math.sin(g.a) + (b.y - g.y) * Math.cos(g.a);
+    if (Math.abs(lx) < GKW + b.r + 4 && Math.abs(ly) < GKH + b.r + 4) g.fora = true;
+  }
   G.phase = 'aim'; G.kicker = id; // a peça escolhida é a que cobra
 }
 function resolveMove(G) {
+  devolverGks(G);
   const m = G.mv, shot = G.shot; G.mv = null; G.shot = false; G.phase = 'aim';
   if (m.foul) { // falta: tudo volta onde estava e o adversário cobra tiro livre
     const f = 1 - m.team;
@@ -187,11 +203,11 @@ export function simulate(G, dt) {
 /* rede: o anfitrião manda fotos do estado; o convidado só as aplica */
 export const snapshot = (G) => ({
   t: 's', b: G.bodies.map((b) => [Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10]),
-  gk: G.gk.map((g) => [g.x, g.y, g.a]), sd: G.saida, o: G.ouro, sh: G.shot, ct: G.cnt, bq: G.bloq, kk: G.kicker, turn: G.turn, sc: G.score,
+  gk: G.gk.map((g) => [g.x, g.y, g.a, g.fora ? 1 : 0]), sd: G.saida, o: G.ouro, sh: G.shot, ct: G.cnt, bq: G.bloq, kk: G.kicker, turn: G.turn, sc: G.score,
   tm: Math.round(G.time * 10) / 10, h: G.half, p: G.phase, m: G.msg,
 });
 export function applySnap(G, m) {
   G.tgt = m.b; G.gtgt = m.gk; G.saida = m.sd; G.ouro = m.o; G.shot = m.sh; G.cnt = m.ct; G.bloq = m.bq; G.kicker = m.kk; G.turn = m.turn;
   G.score = m.sc; G.time = m.tm; G.half = m.h; G.phase = m.p; G.msg = m.m;
-  if (!G.got) { G.got = 1; G.bodies.forEach((b, i) => { b.x = m.b[i][0]; b.y = m.b[i][1]; }); m.gk.forEach((g, i) => { G.gk[i] = { x: g[0], y: g[1], a: g[2] }; }); }
+  if (!G.got) { G.got = 1; G.bodies.forEach((b, i) => { b.x = m.b[i][0]; b.y = m.b[i][1]; }); m.gk.forEach((g, i) => { G.gk[i] = { x: g[0], y: g[1], a: g[2], fora: !!g[3] }; }); }
 }

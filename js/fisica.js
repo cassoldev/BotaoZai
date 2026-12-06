@@ -40,6 +40,27 @@ export function formation(looks) {
   return B;
 }
 
+// Goleiro: bloco retangular inclinável, parado, movido só pela mão. Se a peça b encosta nele, empurra b para fora
+// e devolve a normal (no mundo); senão null. g.fora = goleiro tirado da mesa (cobrança de tiro de meta).
+export function gkColisao(g, b, t) {
+  if (g.fora) return null;
+  const c = Math.cos(g.a), s = Math.sin(g.a), ddx = b.x - g.x, ddy = b.y - g.y;
+  const lx = ddx * c + ddy * s, ly = -ddx * s + ddy * c; // centro da peça no referencial do goleiro
+  const qx = Math.max(-GKW, Math.min(GKW, lx)), qy = Math.max(-GKH, Math.min(GKH, ly));
+  let nx = lx - qx, ny = ly - qy, d = Math.hypot(nx, ny), px = qx, py = qy;
+  if (d >= b.r) return null;
+  if (d > 0) { nx /= d; ny /= d; }
+  else { // centro dentro do bloco: sai pela face contrária ao movimento
+    const vx = b.vx * c + b.vy * s, vy = -b.vx * s + b.vy * c, cand = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    let best = cand[0], sc = -Infinity;
+    for (const k of cand) { const v = -(vx * k[0] + vy * k[1]) || (k[1] * (t ? 1 : -1) * .001); if (v > sc) { sc = v; best = k; } }
+    [nx, ny] = best; px = nx ? nx * GKW : lx; py = ny ? ny * GKH : ly;
+  }
+  const ox = px + nx * b.r, oy = py + ny * b.r; // novo centro, no referencial do goleiro
+  b.x = g.x + ox * c - oy * s; b.y = g.y + ox * s + oy * c;
+  return { x: nx * c - ny * s, y: nx * s + ny * c };
+}
+
 export function contact(G, a, b) {
   const m = G.mv; if (!m) return;
   if (a.t < 0 || b.t < 0) { m.ballTouched = true; m.last = (a.t < 0 ? b : a).t; }
@@ -72,23 +93,11 @@ export function physics(G, dt) {
         if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; }
       }
     }
-    for (let t = 0; t < 2; t++) { // goleiros: bloco retangular inclinável, parado, movido só pela mão
-      const g = G.gk[t], c = Math.cos(g.a), s = Math.sin(g.a), ddx = b.x - g.x, ddy = b.y - g.y;
-      let lx = ddx * c + ddy * s, ly = -ddx * s + ddy * c; // centro da peça no referencial do goleiro
-      const qx = Math.max(-GKW, Math.min(GKW, lx)), qy = Math.max(-GKH, Math.min(GKH, ly));
-      let nx = lx - qx, ny = ly - qy, d = Math.hypot(nx, ny), px = qx, py = qy;
-      if (d >= b.r) continue;
-      if (d > 0) { nx /= d; ny /= d; }
-      else { // centro dentro do bloco: sai pela face contrária ao movimento
-        const vx = b.vx * c + b.vy * s, vy = -b.vx * s + b.vy * c, cand = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-        let best = cand[0], sc = -Infinity;
-        for (const k of cand) { const v = -(vx * k[0] + vy * k[1]) || (k[1] * (t ? 1 : -1) * .001); if (v > sc) { sc = v; best = k; } }
-        [nx, ny] = best; px = nx ? nx * GKW : lx; py = ny ? ny * GKH : ly;
-      }
-      const ox = px + nx * b.r, oy = py + ny * b.r; // novo centro, no referencial do goleiro
-      b.x = g.x + ox * c - oy * s; b.y = g.y + ox * s + oy * c;
-      const wx = nx * c - ny * s, wy = nx * s + ny * c, vn = b.vx * wx + b.vy * wy;
-      if (vn < 0) { b.vx -= 1.5 * vn * wx; b.vy -= 1.5 * vn * wy; if (b.t < 0) contact(G, b, { t }); }
+    for (let t = 0; t < 2; t++) { // goleiros
+      const n = gkColisao(G.gk[t], b, t);
+      if (!n) continue;
+      const vn = b.vx * n.x + b.vy * n.y;
+      if (vn < 0) { b.vx -= 1.5 * vn * n.x; b.vy -= 1.5 * vn * n.y; if (b.t < 0) contact(G, b, { t }); }
     }
   }
   for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {

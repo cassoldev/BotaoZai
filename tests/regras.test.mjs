@@ -4,7 +4,7 @@ import { W, H, FORMS, formation } from '../js/fisica.js';
 import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo, paraVista } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
-import { CIRC, gkPos, GKW, zonaGk } from '../js/fisica.js';
+import { CIRC, gkPos, GKW, zonaGk, gkColisao } from '../js/fisica.js';
 import { gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
 
 const novo = () => { const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0); G.saida = false; return G; }; // jogo sem a trava da saída de bola
@@ -308,4 +308,28 @@ test('terceira cor é opcional e validada', () => {
   assert.equal(clean({ c3: '#112233' }).c3, '#112233');
   assert.equal(clean({ c3: 'azul' }).c3, null);
   assert.equal(fixColors([clean({ c3: '#112233' }), clean({ c3: '#445566' })])[0].c3, '#112233', 'a troca de cores iguais não mexe na borda');
+});
+
+test('tiro de meta: o goleiro de quem cobra sai da frente e volta depois, sem ninguém em cima dele', () => {
+  const G = novo(); // bola sai pelo fundo de cima tocada pelo time 0: tiro de meta do time 1
+  G.gk[1].x = 350; G.gk[1].y = 14;
+  jogada(G, [100, 100], [100, 50], 0, -1500);
+  assert.match(G.msg.text, /Tiro de meta/); assert.equal(G.phase, 'cobr');
+  assert.ok(G.gk[1].fora, 'goleiro de quem cobra fora da mesa'); assert.ok(!G.gk[0].fora);
+  const ia = G.bodies.findIndex((b, i) => i && b.t === 1 && Math.hypot(b.x - 350, b.y - 70) < 60);
+  cobrar(G, ia >= 0 ? ia : 15);
+  const peca = G.bodies[G.kicker], bl = G.bodies[0];
+  // a peça pode ficar exatamente em cima de onde o goleiro estava
+  applyFlick(G, G.kicker, 0, 600); rodar(G);
+  assert.ok(!G.gk[1].fora, 'goleiro voltou');
+  const g = G.gk[1];
+  for (const b of G.bodies) assert.equal(gkColisao({ ...g }, { ...b }, 1), null, 'ninguém sobreposto ao goleiro');
+  assert.ok(peca && bl);
+});
+test('cobrar com a peça em cima do goleiro (falta na pequena área) também tira o goleiro', () => {
+  const G = novo();
+  G.gk[1].x = 350; G.gk[1].y = 14; G.gk[1].fora = false;
+  G.phase = 'cobr'; G.turn = 1; G.livre = true; Object.assign(G.bodies[0], { x: 350, y: 40 });
+  cobrar(G, 12); // a peça fica atrás da bola, dentro da área, em cima do goleiro do time 1
+  assert.ok(G.gk[1].fora, 'goleiro sobreposto sai da mesa');
 });

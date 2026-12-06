@@ -119,7 +119,7 @@ export function draw(ctx, G, cv) {
   ctx.translate(v.w / 2, v.h / 2); ctx.rotate(v.a); ctx.translate(-CW / 2, -CH / 2);
   pitch(ctx);
   const gsel = canGk(G);
-  for (let t = 0; t < 2; t++) drawGK(ctx, G.gk[t].x, G.gk[t].y, G.looks[t], gsel && t === 1 - G.turn, G.gk[t].a);
+  for (let t = 0; t < 2; t++) if (!G.gk[t].fora) drawGK(ctx, G.gk[t].x, G.gk[t].y, G.looks[t], gsel && t === 1 - G.turn, G.gk[t].a);
   if (gsel) { // pequena área do defensor: onde o goleiro pode ficar
     const t = 1 - G.turn;
     ctx.strokeStyle = 'rgba(245,197,24,.9)'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]);

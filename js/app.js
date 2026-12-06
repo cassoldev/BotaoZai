@@ -408,7 +408,7 @@ function frame(t) {
   if (G.mode === 'guest') {
     if (G.tgt) {
       G.bodies.forEach((b, i) => { b.x += (G.tgt[i][0] - b.x) * .45; b.y += (G.tgt[i][1] - b.y) * .45; });
-      G.gk.forEach((g, i) => { g.x += (G.gtgt[i][0] - g.x) * .45; g.y += (G.gtgt[i][1] - g.y) * .45; g.a += (G.gtgt[i][2] - g.a) * .45; });
+      G.gk.forEach((g, i) => { g.x += (G.gtgt[i][0] - g.x) * .45; g.y += (G.gtgt[i][1] - g.y) * .45; g.a += (G.gtgt[i][2] - g.a) * .45; g.fora = !!G.gtgt[i][3]; });
     }
   } else {
     simulate(G, dt);
