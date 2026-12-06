@@ -284,3 +284,21 @@ test('a mesma peça tocando 3 vezes seguidas fica travada até outra tocar', () 
   jogada(G, [300, 500], [340, 500], 500, 0, 10);
   assert.equal(G.cnt[10], 3); assert.ok(!podeJogar(G, 10)); assert.ok(podeJogar(G, 9));
 });
+
+test('batida peça x bola: a bola sai na linha dos centros e a energia nunca aumenta', async () => {
+  const { physics } = await import('../js/fisica.js');
+  for (const h of [0, 4, 8, 12, 16, 20]) {
+    const G = {
+      gk: [{ x: 350, y: 900, a: 0 }, { x: 350, y: 100, a: 0 }], mv: { team: 0, id: 1, ballTouched: false, last: -1, foul: false, t: 0 }, out: null,
+      bodies: [{ x: 420, y: 500 + h, vx: 0, vy: 0, r: 7, m: 1, t: -1 }, { x: 350, y: 500, vx: 1500, vy: 0, r: 15, m: 5, t: 0 }],
+    };
+    const e0 = .5 * 5 * 1500 ** 2;
+    for (let i = 0; i < 4000; i++) {
+      physics(G, 1 / 2400); const [b, p] = G.bodies;
+      if (Math.hypot(b.x - p.x, b.y - p.y) > 25 && b.vx > 0) break;
+    }
+    const [b, p] = G.bodies, ang = Math.atan2(b.vy, b.vx) * 180 / Math.PI, teo = Math.asin(h / 22) * 180 / Math.PI;
+    assert.ok(Math.abs(ang - teo) < 1.5, `offset ${h}: bola a ${ang.toFixed(1)}°, teórico ${teo.toFixed(1)}°`);
+    assert.ok(.5 * 5 * (p.vx ** 2 + p.vy ** 2) + .5 * (b.vx ** 2 + b.vy ** 2) < e0, 'energia não aumenta');
+  }
+});
