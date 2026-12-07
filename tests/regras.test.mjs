@@ -5,7 +5,7 @@ import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo, paraVista } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
 import { CIRC, gkPos, GKW, zonaGk, gkColisao, contact } from '../js/fisica.js';
-import { escolherCobrador, posicionarCobrador, confirmarCobranca, alvoCamera, gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
+import { escolherCobrador, posicionarCobrador, confirmarCobranca, alvoCamera, gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot, applySnap } from '../js/regras.js';
 
 const novo = () => { const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0); G.saida = false; return G; }; // jogo sem a trava da saída de bola
 const rodar = (G) => { let n = 0; while (G.phase === 'moving' && n++ < 3000) simulate(G, 1 / 60); };
@@ -412,4 +412,17 @@ test('cobrança online: o convidado escolhe, gira e confirma; o tempo estourado 
   escolherCobrador(H2, 4, 0); const x = H2.bodies[4].x;
   simulate(H2, 0.01); simulate(H2, 31);
   assert.equal(H2.phase, 'aim'); assert.equal(H2.kicker, 4); assert.equal(H2.bodies[4].x, x);
+});
+
+test('som: cada toque na bola é contado e vai no estado enviado ao convidado', () => {
+  const G = novo();
+  assert.equal(snapshot(G).tq, 0);
+  jogada(G, [300, 500], [340, 500], 500, 0);
+  assert.ok(G.toques >= 1); assert.equal(snapshot(G).tq, G.toques);
+  const cli = novoJogo(fixColors([clean(), RIVAL]), 'guest', 1);
+  applySnap(cli, snapshot(G)); assert.equal(cli.toques, G.toques);
+});
+test('som sem áudio no ambiente não quebra nada', async () => {
+  const som = await import('../js/som.js');
+  som.mutar(false); som.toque(); som.gol();
 });

@@ -9,6 +9,7 @@ import { novaRede } from './rede.js';
 import * as TN from './torneio.js';
 import { nomeDaRodada, campeao } from './chaves.js';
 import { botJoga } from './bot.js';
+import * as som from './som.js';
 
 const $ = (id) => document.getElementById(id);
 // tela: automática (pela forma da janela), em pé ou deitada
@@ -16,6 +17,12 @@ let vistaPref = 'v';
 try { vistaPref = localStorage.getItem('bdz-vista') || 'v'; } catch (e) { /* sem armazenamento */ }
 if (!['auto', 'v', 'h'].includes(vistaPref)) vistaPref = 'v';
 const salvarVista = (v) => { vistaPref = v; try { localStorage.setItem('bdz-vista', v); } catch (e) { /* sem armazenamento */ } };
+// som ligado por padrão; a escolha fica salva
+let semSom = false;
+try { semSom = localStorage.getItem('bdz-som') === 'nao'; } catch (e) { /* sem armazenamento */ }
+som.mutar(semSom);
+addEventListener('pointerdown', som.destravar);
+addEventListener('keydown', som.destravar);
 const status = (t) => { $('status').textContent = t; };
 let G = null;
 
@@ -274,6 +281,12 @@ function girarCobrador(p) { // arrastar em volta da bola leva a peça escolhida 
   const bl = G.bodies[0], ang = Math.atan2(p.y - bl.y, p.x - bl.x);
   if (G.mode === 'guest') send({ t: 'cpos', ang }); else posicionarCobrador(G, ang);
 }
+const rotuloSom = () => { $('zSom').textContent = semSom ? 'Mudo' : 'Som'; $('zSom').setAttribute('aria-pressed', !semSom); };
+rotuloSom();
+$('zSom').onclick = () => {
+  semSom = !semSom; som.mutar(semSom); rotuloSom();
+  try { localStorage.setItem('bdz-som', semSom ? 'nao' : 'sim'); } catch (e) { /* sem armazenamento */ }
+};
 $('bNear').onclick = () => escolher(undefined);
 $('bBater').onclick = () => (G.mode === 'guest' ? send({ t: 'cok' }) : confirmarCobranca(G));
 $('bShot').onclick = () => (G.mode === 'guest' ? send({ t: 'shot' }) : reqShot(G));
@@ -421,6 +434,12 @@ function hud() {
   }
 }
 let last = 0;
+// Toca o que mudou desde o último quadro: vale para anfitrião, convidado (pelo estado recebido) e local.
+function sons(t) {
+  const toques = G.toques || 0, gols = G.score[0] + G.score[1];
+  if (toques !== (G.ouvidoT || 0)) { G.ouvidoT = toques; if (t - (G.ultSom || 0) > 60) { G.ultSom = t; som.toque(); } }
+  if (gols !== (G.ouvidoG || 0)) { G.ouvidoG = gols; som.gol(); }
+}
 function frame(t) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
@@ -437,7 +456,7 @@ function frame(t) {
   }
   if (G.phase === 'gk' && G.fase !== 'gk' && canGk(G)) { G.seguir = true; G.zmul = 1; } // adversário pediu chute: a câmera vai ao seu goleiro, mesmo que você a tivesse soltado
   G.fase = G.phase;
-  camera(dt); layout(); draw(ctx, G, cv); hud();
+  camera(dt); layout(); draw(ctx, G, cv); hud(); sons(t);
 }
 requestAnimationFrame(frame);
 

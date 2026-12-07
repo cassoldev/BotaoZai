@@ -242,11 +242,11 @@ export function simulate(G, dt) {
 /* rede: o anfitrião manda fotos do estado; o convidado só as aplica */
 export const snapshot = (G) => ({
   t: 's', b: G.bodies.map((b) => [Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10]),
-  gk: G.gk.map((g) => [g.x, g.y, g.a, g.fora ? 1 : 0]), sd: G.saida, o: G.ouro, cb: G.cob ? G.cob.id : null, jg: Math.round(G.jog * 10) / 10, sh: G.shot, ct: G.cnt, bq: G.bloq, kk: G.kicker, turn: G.turn, sc: G.score,
+  gk: G.gk.map((g) => [g.x, g.y, g.a, g.fora ? 1 : 0]), sd: G.saida, tq: G.toques || 0, o: G.ouro, cb: G.cob ? G.cob.id : null, jg: Math.round(G.jog * 10) / 10, sh: G.shot, ct: G.cnt, bq: G.bloq, kk: G.kicker, turn: G.turn, sc: G.score,
   tm: Math.round(G.time * 10) / 10, h: G.half, p: G.phase, m: G.msg,
 });
 export function applySnap(G, m) {
-  G.tgt = m.b; G.gtgt = m.gk; G.saida = m.sd; G.ouro = m.o; G.cob = m.cb === null ? null : { id: m.cb }; G.jog = m.jg; G.shot = m.sh; G.cnt = m.ct; G.bloq = m.bq; G.kicker = m.kk; G.turn = m.turn;
+  G.tgt = m.b; G.gtgt = m.gk; G.saida = m.sd; G.toques = m.tq; G.ouro = m.o; G.cob = m.cb === null ? null : { id: m.cb }; G.jog = m.jg; G.shot = m.sh; G.cnt = m.ct; G.bloq = m.bq; G.kicker = m.kk; G.turn = m.turn;
   G.score = m.sc; G.time = m.tm; G.half = m.h; G.phase = m.p; G.msg = m.m;
   if (!G.got) { G.got = 1; G.bodies.forEach((b, i) => { b.x = m.b[i][0]; b.y = m.b[i][1]; }); m.gk.forEach((g, i) => { G.gk[i] = { x: g[0], y: g[1], a: g[2], fora: !!g[3] }; }); }
 }
