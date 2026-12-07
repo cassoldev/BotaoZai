@@ -43,3 +43,15 @@ export function gol() { // apito, acorde subindo e torcida
   [523, 659, 784, 1047].forEach((f, i) => tom(f, .45, .2, .3 + i * .11, 'triangle'));
   chiado(900, 1.8, .45, .25, .35);
 }
+// Sininho de dois tons, o mesmo do Carteado da ZAI e da Zainuca: avisa que é a sua vez.
+export function sininho() {
+  if (mudo || !ac) return;
+  const t = ac.currentTime;
+  [660, 880].forEach((f, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(), ini = t + i * .16;
+    o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, ini); g.gain.exponentialRampToValueAtTime(.2, ini + .02); g.gain.exponentialRampToValueAtTime(.0001, ini + .35);
+    o.connect(g); g.connect(ac.destination);
+    o.start(ini); o.stop(ini + .4);
+  });
+}

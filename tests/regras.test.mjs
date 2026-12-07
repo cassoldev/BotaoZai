@@ -5,7 +5,7 @@ import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo, paraVista } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
 import { CIRC, gkPos, GKW, zonaGk, gkColisao, contact } from '../js/fisica.js';
-import { escolherCobrador, posicionarCobrador, confirmarCobranca, alvoCamera, gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot, applySnap } from '../js/regras.js';
+import { quemAge, escolherCobrador, posicionarCobrador, confirmarCobranca, alvoCamera, gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot, applySnap } from '../js/regras.js';
 
 const novo = () => { const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0); G.saida = false; return G; }; // jogo sem a trava da saída de bola
 const rodar = (G) => { let n = 0; while (G.phase === 'moving' && n++ < 3000) simulate(G, 1 / 60); };
@@ -425,4 +425,12 @@ test('som: cada toque na bola é contado e vai no estado enviado ao convidado', 
 test('som sem áudio no ambiente não quebra nada', async () => {
   const som = await import('../js/som.js');
   som.mutar(false); som.toque(); som.gol();
+});
+
+test('quem precisa agir: o da vez, ou o defensor quando há chute pedido; ninguém com a bola rolando', () => {
+  const G = novo(); G.turn = 0;
+  assert.equal(quemAge(G), 0);
+  reqShot(G); assert.equal(quemAge(G), 1, 'o defensor posiciona o goleiro');
+  gkReady(G); assert.equal(quemAge(G), 0);
+  applyFlick(G, 9, 0, -500); assert.equal(quemAge(G), null);
 });

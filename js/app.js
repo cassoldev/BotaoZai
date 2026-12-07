@@ -2,7 +2,7 @@
 import { W, H, VMAX, PULL, FORMS, formation, zonaGk } from './fisica.js';
 import { PATS, PATN, DEF, RIVAL, clean, loadLook, saveLook, fixColors } from './times.js';
 import {
-  novoJogo, simulate, canAct, canCobr, canGk, alvoCamera, escolherCobrador, posicionarCobrador, confirmarCobranca, podeJogar, reqShot, gkReady, setGk, gkAngulo, applyFlick, hostCmd, snapshot, applySnap,
+  novoJogo, simulate, canAct, canCobr, canGk, alvoCamera, quemAge, escolherCobrador, posicionarCobrador, confirmarCobranca, podeJogar, reqShot, gkReady, setGk, gkAngulo, applyFlick, hostCmd, snapshot, applySnap,
 } from './regras.js';
 import { drawButton, drawGK, draw, vista, aoCampo, paraVista } from './desenho.js';
 import { novaRede } from './rede.js';
@@ -439,6 +439,8 @@ function sons(t) {
   const toques = G.toques || 0, gols = G.score[0] + G.score[1];
   if (toques !== (G.ouvidoT || 0)) { G.ouvidoT = toques; if (t - (G.ultSom || 0) > 60) { G.ultSom = t; som.toque(); } }
   if (gols !== (G.ouvidoG || 0)) { G.ouvidoG = gols; som.gol(); }
+  const q = quemAge(G); // sininho quando a vez passa para você (no mesmo aparelho, a cada troca)
+  if (q !== null && q !== G.vezOuvida) { G.vezOuvida = q; if (G.mode === 'local' || q === G.me) som.sininho(); }
 }
 function frame(t) {
   requestAnimationFrame(frame);
