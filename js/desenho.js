@@ -130,6 +130,11 @@ export function draw(ctx, G, cv) {
     ctx.fillStyle = '#f5c518';
     for (const k of [-1, 1]) { ctx.beginPath(); ctx.arc(g.x + Math.cos(g.a) * k * (GKW + 6), g.y + Math.sin(g.a) * k * (GKW + 6), 7, 0, 7); ctx.fill(); }
   }
+  if (canCobr(G) && G.cob) { // órbita: por onde a peça escolhida pode girar em volta da bola
+    const bl = G.bodies[0], p = G.bodies[G.cob.id];
+    ctx.strokeStyle = 'rgba(243,239,226,.8)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.arc(bl.x, bl.y, p.r + bl.r + 4, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
   const sel = canAct(G) || canCobr(G);
   G.bodies.forEach((b, i) => {
     if (!i) return;

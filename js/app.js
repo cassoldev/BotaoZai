@@ -2,7 +2,7 @@
 import { W, H, VMAX, PULL, FORMS, formation, zonaGk } from './fisica.js';
 import { PATS, PATN, DEF, RIVAL, clean, loadLook, saveLook, fixColors } from './times.js';
 import {
-  novoJogo, simulate, canAct, canCobr, canGk, alvoCamera, cobrar, podeJogar, reqShot, gkReady, setGk, gkAngulo, applyFlick, hostCmd, snapshot, applySnap,
+  novoJogo, simulate, canAct, canCobr, canGk, alvoCamera, escolherCobrador, posicionarCobrador, confirmarCobranca, podeJogar, reqShot, gkReady, setGk, gkAngulo, applyFlick, hostCmd, snapshot, applySnap,
 } from './regras.js';
 import { drawButton, drawGK, draw, vista, aoCampo, paraVista } from './desenho.js';
 import { novaRede } from './rede.js';
@@ -269,7 +269,13 @@ function toast(text) {
 $('vista').value = vistaPref;
 $('vista').onchange = (e) => salvarVista(e.target.value);
 $('zRot').onclick = () => { salvarVista(G.land ? 'v' : 'h'); $('vista').value = vistaPref; resize(); };
-$('bNear').onclick = () => (G.mode === 'guest' ? send({ t: 'cobrar' }) : cobrar(G));
+const escolher = (id) => (G.mode === 'guest' ? send({ t: 'cobrar', id }) : escolherCobrador(G, id));
+function girarCobrador(p) { // arrastar em volta da bola leva a peça escolhida para aquele lado
+  const bl = G.bodies[0], ang = Math.atan2(p.y - bl.y, p.x - bl.x);
+  if (G.mode === 'guest') send({ t: 'cpos', ang }); else posicionarCobrador(G, ang);
+}
+$('bNear').onclick = () => escolher(undefined);
+$('bBater').onclick = () => (G.mode === 'guest' ? send({ t: 'cok' }) : confirmarCobranca(G));
 $('bShot').onclick = () => (G.mode === 'guest' ? send({ t: 'shot' }) : reqShot(G));
 $('bReady').onclick = () => (G.mode === 'guest' ? send({ t: 'ready' }) : gkReady(G));
 
@@ -288,7 +294,11 @@ cv.onpointerdown = (e) => {
   const p = world(e);
   if (canCobr(G)) {
     const i = G.bodies.findIndex((b, i) => i && b.t === G.turn && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 16);
-    if (i > 0) { if (G.mode === 'guest') send({ t: 'cobrar', id: i }); else cobrar(G, i); return; }
+    if (i > 0 && !(G.cob && G.cob.id === i)) { escolher(i); return; } // tocar em outra peça troca a escolhida
+    const bl = G.bodies[0];
+    if (G.cob && (i === G.cob.id || Math.hypot(p.x - bl.x, p.y - bl.y) < 90)) {
+      G.cdrag = true; if (i !== G.cob.id) girarCobrador(p); cv.setPointerCapture(e.pointerId); return;
+    }
   }
   if (canGk(G)) { // meio do goleiro: arrasta; pontas: gira; em qualquer outro ponto a câmera continua livre
     const g = G.gk[1 - G.turn], z = zonaGk(g, p.x, p.y);
@@ -317,6 +327,7 @@ cv.onpointermove = (e) => {
     panBy(e.clientX - G.pan[0], e.clientY - G.pan[1]); G.pan[0] = e.clientX; G.pan[1] = e.clientY; return;
   }
   const p = world(e);
+  if (G.cdrag && canCobr(G)) { girarCobrador(p); return; }
   if (G.gdrag && canGk(G)) {
     const d = G.gdrag, g = G.gk[1 - G.turn];
     if (d.modo === 'rot') anguloGk(Math.atan2(p.y - g.y, p.x - g.x) + (d.lado < 0 ? Math.PI : 0)); // a ponta pegada segue o dedo
@@ -325,7 +336,7 @@ cv.onpointermove = (e) => {
 };
 cv.onpointerup = cv.onpointercancel = (e) => {
   if (!G) return;
-  G.pts.delete(e.pointerId); G.pinch = null; G.pan = null; G.gdrag = false;
+  G.pts.delete(e.pointerId); G.pinch = null; G.pan = null; G.gdrag = false; G.cdrag = false;
   const d = G.drag; if (!d) return;
   G.drag = null;
   if (!canAct(G)) return;
@@ -393,11 +404,11 @@ function hud() {
   const t = Math.ceil(G.time), mm = t / 60 | 0, ss = String(t % 60).padStart(2, '0');
   $('clock').textContent = G.ouro ? 'Gol de ouro' : mm + ':' + ss + ' · ' + G.half + 'º tempo';
   const nm = G.looks[G.turn].name, mine = G.mode !== 'local' && G.me === G.turn;
-  $('turn').textContent = G.phase === 'cobr' ? (canCobr(G) ? 'Toque na peça que vai cobrar' : 'Aguardando a cobrança')
+  $('turn').textContent = G.phase === 'cobr' ? (canCobr(G) ? (G.cob ? 'Arraste em volta da bola e toque em "Bater daqui"' : 'Toque na peça que vai cobrar') : 'Aguardando a cobrança')
     : G.phase === 'gk' ? (canGk(G) ? 'Arraste o meio do goleiro; gire pelas pontas' : 'Aguardando o goleiro')
     : G.phase === 'aim' || G.phase === 'moving' ? (mine ? 'Sua vez' : 'Vez de ' + nm) + (G.phase === 'aim' ? ' · ' + Math.max(0, Math.ceil(G.jog)) + ' s' : '') + (G.kicker !== null ? ' · cobrança' : G.bloq !== null ? ' · outra peça deve tocar' : '') + (G.shot ? ' · chute' : '') : '';
   $('turn').classList.toggle('urgente', G.phase === 'aim' && G.jog <= 5); // últimos 5 s em amarelo
-  $('bShot').hidden = !(canAct(G) && !G.shot && !G.saida); $('bReady').hidden = !canGk(G); $('bNear').hidden = !canCobr(G);
+  $('bShot').hidden = !(canAct(G) && !G.shot && !G.saida); $('bReady').hidden = !canGk(G); $('bNear').hidden = !(canCobr(G) && !G.cob); $('bBater').hidden = !(canCobr(G) && G.cob);
   if (G.msg.n !== G.seen) { G.seen = G.msg.n; if (G.msg.text) toast(G.msg.text); }
   if (G.phase === 'end' && $('end').hidden) {
     const [a, b] = G.score;

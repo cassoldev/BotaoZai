@@ -1,5 +1,5 @@
 // Regras do jogo (três toques) e estado da partida. Sem DOM.
-import { W, H, HALF, DT, TEMPO_JOGADA, VMAX, CIRC, GKW, GKH, formation, physics, gkPos, gkY0, gkColisao } from './fisica.js';
+import { W, H, MG, HALF, DT, TEMPO_JOGADA, VMAX, CIRC, GKW, GKH, formation, physics, gkPos, gkY0, gkColisao } from './fisica.js';
 
 export function novoJogo(looks, mode, me, mata = false) { // mata: sem empate (torneio), decide no gol de ouro
   const G = {
@@ -12,7 +12,7 @@ export function novoJogo(looks, mode, me, mata = false) { // mata: sem empate (t
   return G;
 }
 export const say = (G, text) => { G.msg = { text, n: G.msg.n + 1 }; };
-export function switchTurn(G, t) { G.turn = t; G.cnt = {}; G.bloq = null; G.kicker = null; G.direto = false; G.livre = false; }
+export function switchTurn(G, t) { G.turn = t; G.cnt = {}; G.bloq = null; G.kicker = null; G.direto = false; G.livre = false; G.cob = null; }
 // Peça que pode ser jogada agora: do time da vez, com menos de 3 toques na posse,
 // fora a que acabou de cobrar (a bola tem de passar por outra peça) e, na cobrança, só a escolhida.
 export const podeJogar = (G, id) => {
@@ -88,7 +88,9 @@ export function hostCmd(G, m) {
   else if (m.t === 'gk' && G.phase === 'gk' && G.turn === 0) setGk(G, 1, +m.x || W / 2, +m.y || undefined);
   else if (m.t === 'gka' && G.phase === 'gk' && G.turn === 0 && Number.isFinite(+m.a)) gkAngulo(G, 1, +m.a);
   else if (m.t === 'gkr' && G.phase === 'gk' && G.turn === 0) gkRot(G, 1, m.d > 0 ? 1 : -1);
-  else if (m.t === 'cobrar' && G.turn === 1) cobrar(G, m.id === undefined ? undefined : +m.id);
+  else if (m.t === 'cobrar' && G.turn === 1) escolherCobrador(G, m.id === undefined ? undefined : +m.id);
+  else if (m.t === 'cpos' && G.turn === 1) posicionarCobrador(G, +m.ang);
+  else if (m.t === 'cok' && G.turn === 1) confirmarCobranca(G);
   else if (m.t === 'ready' && G.phase === 'gk' && G.turn === 0) gkReady(G);
 }
 
@@ -127,8 +129,9 @@ function handleOut(G) { // bola fora: lateral, escanteio ou tiro de meta
   G.phase = 'cobr'; switchTurn(G, taker); // quem cobra escolhe a peça que vai bater
   if (G.timeUp) endHalf(G);
 }
-// Põe a peça `id` (ou a mais próxima da bola) atrás da bola, do lado de fora, pronta para a cobrança.
-export function cobrar(G, id) {
+// Cobrança em dois passos: escolher a peça (e a posição em volta da bola) e confirmar. Até confirmar, dá para
+// trocar de peça e girar; cada ajuste parte das posições de antes da escolha, sem empurrar peças aos poucos.
+export function escolherCobrador(G, id, ang) {
   if (G.phase !== 'cobr') return;
   const bl = G.bodies[0];
   if (id === undefined) {
@@ -137,9 +140,23 @@ export function cobrar(G, id) {
   }
   const b = G.bodies[id];
   if (!b || id === 0 || b.t !== G.turn) return;
-  let ux = W / 2 - bl.x, uy = H / 2 - bl.y; const n = Math.hypot(ux, uy) || 1; ux /= n; uy /= n;
-  if (G.livre) { ux = 0; uy = G.turn === 0 ? -1 : 1; } // tiro livre: a peça fica atrás da bola, olhando para o gol atacado
-  const d = b.r + bl.r + 4; b.x = bl.x - ux * d; b.y = bl.y - uy * d; b.vx = b.vy = 0;
+  if (!G.cob) G.cob = { pos: G.bodies.map((o) => ({ x: o.x, y: o.y })), fora: G.gk.map((g) => !!g.fora) };
+  G.cob.id = id;
+  if (ang === undefined) { // posição inicial: do lado de fora da bola; no tiro livre, atrás dela, olhando para o gol atacado
+    let ux = W / 2 - bl.x, uy = H / 2 - bl.y;
+    if (G.livre) { ux = 0; uy = G.turn === 0 ? -1 : 1; }
+    ang = Math.atan2(-uy, -ux);
+  }
+  posicionarCobrador(G, ang);
+}
+export function posicionarCobrador(G, ang) {
+  if (G.phase !== 'cobr' || !G.cob || !Number.isFinite(ang)) return;
+  const bl = G.bodies[0], b = G.bodies[G.cob.id];
+  G.bodies.forEach((o, i) => { o.x = G.cob.pos[i].x; o.y = G.cob.pos[i].y; o.vx = o.vy = 0; });
+  G.gk.forEach((g, t) => { g.fora = G.cob.fora[t]; });
+  const d = b.r + bl.r + 4;
+  b.x = Math.max(b.r - MG, Math.min(W + MG - b.r, bl.x + Math.cos(ang) * d));
+  b.y = Math.max(b.r - MG, Math.min(H + MG - b.r, bl.y + Math.sin(ang) * d));
   for (const o of G.bodies) { // afasta quem ficou em cima da peça posta
     if (o === b || o === bl) continue;
     const dx = o.x - b.x, dy = o.y - b.y, dd = Math.hypot(dx, dy), need = o.r + b.r + 2;
@@ -150,8 +167,13 @@ export function cobrar(G, id) {
     const lx = (b.x - g.x) * Math.cos(g.a) + (b.y - g.y) * Math.sin(g.a), ly = -(b.x - g.x) * Math.sin(g.a) + (b.y - g.y) * Math.cos(g.a);
     if (Math.abs(lx) < GKW + b.r + 4 && Math.abs(ly) < GKH + b.r + 4) g.fora = true;
   }
-  G.phase = 'aim'; G.kicker = id; // a peça escolhida é a que cobra
 }
+export function confirmarCobranca(G) {
+  if (G.phase !== 'cobr' || !G.cob) return;
+  G.phase = 'aim'; G.kicker = G.cob.id; G.cob = null; // a peça escolhida é a que cobra
+}
+// Escolhe e confirma de uma vez (bot e tempo estourado).
+export function cobrar(G, id) { escolherCobrador(G, id); confirmarCobranca(G); }
 function resolveMove(G) {
   devolverGks(G);
   const m = G.mv, shot = G.shot; G.mv = null; G.shot = false; G.phase = 'aim';
@@ -184,7 +206,7 @@ const limiteDaFase = (p) => (p === 'aim' ? TEMPO_JOGADA : p === 'cobr' || p === 
 // Tempo estourado: na jogada a vez é revertida ao adversário (reversão); cobrança e goleiro se resolvem sozinhos.
 function estourou(G) {
   if (G.phase === 'gk') { say(G, 'Tempo esgotado: goleiro fica onde está'); gkReady(G); }
-  else if (G.phase === 'cobr') { say(G, 'Tempo esgotado: cobra a peça mais próxima'); cobrar(G); }
+  else if (G.phase === 'cobr') { say(G, 'Tempo esgotado: cobrança feita como está'); if (G.cob) confirmarCobranca(G); else cobrar(G); }
   else {
     G.drag = null; G.shot = false;
     say(G, 'Tempo esgotado! Reversão: vez do ' + G.looks[1 - G.turn].name);
@@ -220,11 +242,11 @@ export function simulate(G, dt) {
 /* rede: o anfitrião manda fotos do estado; o convidado só as aplica */
 export const snapshot = (G) => ({
   t: 's', b: G.bodies.map((b) => [Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10]),
-  gk: G.gk.map((g) => [g.x, g.y, g.a, g.fora ? 1 : 0]), sd: G.saida, o: G.ouro, jg: Math.round(G.jog * 10) / 10, sh: G.shot, ct: G.cnt, bq: G.bloq, kk: G.kicker, turn: G.turn, sc: G.score,
+  gk: G.gk.map((g) => [g.x, g.y, g.a, g.fora ? 1 : 0]), sd: G.saida, o: G.ouro, cb: G.cob ? G.cob.id : null, jg: Math.round(G.jog * 10) / 10, sh: G.shot, ct: G.cnt, bq: G.bloq, kk: G.kicker, turn: G.turn, sc: G.score,
   tm: Math.round(G.time * 10) / 10, h: G.half, p: G.phase, m: G.msg,
 });
 export function applySnap(G, m) {
-  G.tgt = m.b; G.gtgt = m.gk; G.saida = m.sd; G.ouro = m.o; G.jog = m.jg; G.shot = m.sh; G.cnt = m.ct; G.bloq = m.bq; G.kicker = m.kk; G.turn = m.turn;
+  G.tgt = m.b; G.gtgt = m.gk; G.saida = m.sd; G.ouro = m.o; G.cob = m.cb === null ? null : { id: m.cb }; G.jog = m.jg; G.shot = m.sh; G.cnt = m.ct; G.bloq = m.bq; G.kicker = m.kk; G.turn = m.turn;
   G.score = m.sc; G.time = m.tm; G.half = m.h; G.phase = m.p; G.msg = m.m;
   if (!G.got) { G.got = 1; G.bodies.forEach((b, i) => { b.x = m.b[i][0]; b.y = m.b[i][1]; }); m.gk.forEach((g, i) => { G.gk[i] = { x: g[0], y: g[1], a: g[2], fora: !!g[3] }; }); }
 }

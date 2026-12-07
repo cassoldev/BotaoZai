@@ -5,7 +5,7 @@ import { clean, fixColors, RIVAL, DEF } from '../js/times.js';
 import { vista, aoCampo, paraVista } from '../js/desenho.js';
 import { CW, CH, OX, OY } from '../js/fisica.js';
 import { CIRC, gkPos, GKW, zonaGk, gkColisao, contact } from '../js/fisica.js';
-import { alvoCamera, gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
+import { escolherCobrador, posicionarCobrador, confirmarCobranca, alvoCamera, gkAngulo, gkRot, cobrar, podeJogar, novoJogo, simulate, applyFlick, reqShot, setGk, gkReady, hostCmd, snapshot } from '../js/regras.js';
 
 const novo = () => { const G = novoJogo(fixColors([clean(), RIVAL]), 'local', 0); G.saida = false; return G; }; // jogo sem a trava da saída de bola
 const rodar = (G) => { let n = 0; while (G.phase === 'moving' && n++ < 3000) simulate(G, 1 / 60); };
@@ -380,4 +380,36 @@ test('câmera: segue a bola; com chute pedido, vai ao goleiro de quem defende', 
   assert.equal(alvoCamera(G), G.gk[1], 'o time 0 pediu chute: o goleiro do time 1 defende');
   G.phase = 'aim'; G.turn = 1; reqShot(G);
   assert.equal(alvoCamera(G), G.gk[0], 'o time 1 pediu chute: o goleiro do time 0 defende');
+});
+
+test('cobrança: escolher a peça, girar em volta da bola, trocar e só então confirmar', () => {
+  const G = novo();
+  jogada(G, [60, 500], [30, 500], -300, 0); // lateral do time 1
+  const bl = G.bodies[0], antes = G.bodies.map((b) => [b.x, b.y]);
+  const dist = (b) => Math.hypot(b.x - bl.x, b.y - bl.y);
+  escolherCobrador(G, 15);
+  assert.equal(G.phase, 'cobr', 'ainda não confirmou'); assert.equal(G.cob.id, 15);
+  for (const ang of [0, Math.PI / 2, -Math.PI / 2, 2.5]) {
+    posicionarCobrador(G, ang);
+    const p = G.bodies[15];
+    assert.ok(dist(p) <= p.r + bl.r + 5, 'encostada na bola, ang ' + ang);
+    assert.ok(Math.abs(Math.atan2(p.y - bl.y, p.x - bl.x) - ang) < .6, 'no lado escolhido, ang ' + ang);
+  }
+  escolherCobrador(G, 16); // troca de peça: a anterior volta para onde estava
+  assert.deepEqual([G.bodies[15].x, G.bodies[15].y], antes[15]);
+  posicionarCobrador(G, NaN); assert.equal(G.cob.id, 16, 'ângulo inválido é ignorado');
+  confirmarCobranca(G);
+  assert.equal(G.phase, 'aim'); assert.equal(G.kicker, 16); assert.equal(G.cob, null);
+});
+test('cobrança online: o convidado escolhe, gira e confirma; o tempo estourado mantém a posição escolhida', () => {
+  const G = novoJogo(fixColors([clean(), RIVAL]), 'host', 0); G.saida = false;
+  G.phase = 'cobr'; G.turn = 1; Object.assign(G.bodies[0], { x: 350, y: 300 });
+  hostCmd(G, { t: 'cobrar', id: 3 }); assert.ok(!G.cob, 'peça do adversário é recusada');
+  hostCmd(G, { t: 'cobrar', id: 14 }); hostCmd(G, { t: 'cpos', ang: Math.PI / 2 });
+  assert.ok(G.bodies[14].y > G.bodies[0].y);
+  hostCmd(G, { t: 'cok' }); assert.equal(G.kicker, 14);
+  const H2 = novo(); H2.phase = 'cobr'; H2.turn = 0; Object.assign(H2.bodies[0], { x: 350, y: 700 });
+  escolherCobrador(H2, 4, 0); const x = H2.bodies[4].x;
+  simulate(H2, 0.01); simulate(H2, 31);
+  assert.equal(H2.phase, 'aim'); assert.equal(H2.kicker, 4); assert.equal(H2.bodies[4].x, x);
 });
